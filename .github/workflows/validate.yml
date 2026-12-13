@@ -1,0 +1,72 @@
+name: Validate # Check quotes.json structure
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ${{ github.ref }}-validate
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  quotes:
+    timeout-minutes: 5
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Validate quotes.json
+        # Uses Node's WHATWG URL parser, the same one browsers use in sketch.js
+        # (isHttpUrl), so CI and the page agree on what a valid link is.
+        run: |
+          node - <<'EOF'
+          const fs = require("fs");
+
+          const isHttpUrl = (value) => {
+            if (typeof value !== "string") return false;
+            try {
+              const { protocol } = new URL(value);
+              return protocol === "http:" || protocol === "https:";
+            } catch {
+              return false;
+            }
+          };
+          const isNonEmptyString = (v) => typeof v === "string" && v.trim() !== "";
+
+          const data = JSON.parse(fs.readFileSync("quotes.json", "utf8"));
+          const quotes = data && Array.isArray(data.quotes) ? data.quotes : [];
+          const errors = [];
+
+          if (quotes.length === 0) errors.push("'quotes' must be a non-empty list");
+
+          quotes.forEach((q, i) => {
+            if (q === null || typeof q !== "object" || Array.isArray(q)) {
+              errors.push(`quotes[${i}]: must be an object`);
+              return;
+            }
+            for (const key of ["text", "author"]) {
+              if (!isNonEmptyString(q[key])) {
+                errors.push(`quotes[${i}]: '${key}' must be a non-empty string`);
+              }
+            }
+            if (q.link !== undefined && q.link !== null && !isHttpUrl(q.link)) {
+              errors.push(`quotes[${i}]: 'link' must be a valid http(s) URL`);
+            }
+          });
+
+          if (errors.length > 0) {
+            console.error(errors.join("\n"));
+            process.exit(1);
+          }
+          console.log(`OK: ${quotes.length} quotes`);
+          EOF

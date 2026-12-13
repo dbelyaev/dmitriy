@@ -3,24 +3,32 @@
 
 <head>
     <meta charset="UTF-8">
-    <meta http-equiv="X-UA-Compatible" content="IE=edge">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self';">
+    <meta name="color-scheme" content="dark">
+    <meta name="theme-color" content="#000000">
     <meta name="description" content="Personal website showing some random stuff.">
 
     <title>dmitriy.io</title>
 
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="style.css">
+    <link rel="preload" href="quotes.json" as="fetch" crossorigin="anonymous">
 </head>
 
 <body>
     <noscript>
         <div class="noscript-fallback">
             <div class="noscript-fallback__title">⚠️ JavaScript Required</div>
-            <div>Please enable JavaScript to view this 3D content.</div>
+            <div>Please enable JavaScript to view this page.</div>
         </div>
     </noscript>
-    <div id="quote-sr" class="sr-only" aria-live="polite"></div>
+    <main class="quote" aria-live="polite" aria-atomic="true">
+        <figure class="quote__figure" hidden>
+            <blockquote class="quote__text"></blockquote>
+            <figcaption class="quote__author"></figcaption>
+        </figure>
+    </main>
     <script src="sketch.js" defer></script>
 </body>
 
