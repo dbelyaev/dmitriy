@@ -32,12 +32,13 @@ jobs:
           from urllib.parse import urlsplit
 
           def is_http_url(value):
-              # http(s) scheme + non-empty hostname; urlsplit raises ValueError
-              # on malformed hosts such as 'https://[broken'
+              # http(s) scheme + non-empty hostname + valid port. urlsplit and
+              # .port raise ValueError on e.g. 'https://[broken' or ':65536'
               if not isinstance(value, str):
                   return False
               try:
                   parts = urlsplit(value)
+                  parts.port  # validates the port (non-numeric / out of range)
                   return parts.scheme in ("http", "https") and bool(parts.hostname)
               except ValueError:
                   return False

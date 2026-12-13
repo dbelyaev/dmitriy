@@ -16,7 +16,7 @@ canvas.setAttribute("aria-hidden", "true");
 document.body.appendChild(canvas);
 const ctx = canvas.getContext("2d");
 
-const quoteEl = document.querySelector(".quote");
+const quoteFigureEl = document.querySelector(".quote__figure");
 const quoteTextEl = document.querySelector(".quote__text");
 const quoteAuthorEl = document.querySelector(".quote__author");
 
@@ -148,10 +148,8 @@ function init() {
     })
     .then((data) => {
       const quotes = Array.isArray(data?.quotes) ? data.quotes.filter(isValidQuote) : [];
-      const quote = pickQuote(quotes);
-      if (quote) {
-        renderQuote(quote);
-      }
+      if (quotes.length === 0) throw new Error("quotes.json has no valid quotes");
+      renderQuote(pickQuote(quotes));
     })
     .catch((err) => console.warn("Could not load quote:", err));
 
@@ -242,7 +240,7 @@ function renderQuote(quote) {
   }
   quoteAuthorEl.appendChild(nameEl);
 
-  quoteEl.hidden = false;
+  quoteFigureEl.hidden = false;
 }
 
 // only allow http(s) links to be rendered as anchors, guarding against
