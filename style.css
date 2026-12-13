@@ -8,18 +8,6 @@ canvas {
     margin: auto;
 }
 
-.sr-only {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    margin: -1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    white-space: nowrap;
-    border: 0;
-}
-
 .noscript-fallback {
     position: fixed;
     inset: 0;
@@ -32,36 +20,61 @@ canvas {
     box-sizing: border-box;
 }
 
-.quote-author-overlay {
+.quote {
     position: fixed;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    pointer-events: none;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    font-size: max(20px, 2.5vw);
+    line-height: 1.5;
 }
 
-.quote-author-line {
-    position: absolute;
-    left: 50%;
-    transform: translateX(-50%);
-    line-height: 1;
-    white-space: nowrap;
+.quote[hidden] {
+    display: none;
+}
+
+.quote__figure {
+    margin: 0;
+    max-width: 70vw;
+    text-align: center;
+}
+
+.quote__text {
+    margin: 0;
+    font-weight: 300;
+    color: rgba(255, 255, 255, 0.9);
+    text-wrap: balance;
+}
+
+.quote__text::before {
+    content: "“";
+}
+
+.quote__text::after {
+    content: "”";
+}
+
+.quote__author {
+    margin-top: 0.9em;
+    font-size: 0.6em;
+    font-weight: 400;
     color: rgba(200, 200, 200, 0.59);
+    text-wrap: balance;
 }
 
-.quote-author-link {
+.quote__link {
     color: inherit;
     text-decoration: none;
-    pointer-events: auto;
     cursor: pointer;
 }
 
-.quote-author-link:hover {
+.quote__link:hover {
     text-decoration: underline;
 }
 
-.quote-author-link:focus-visible {
+.quote__link:focus-visible {
     outline: 1px solid rgba(255, 255, 255, 0.8);
     outline-offset: 2px;
 }
