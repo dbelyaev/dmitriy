@@ -135,14 +135,18 @@ function init() {
   }
 
   fetch("quotes.json")
-    .then((res) => res.json())
+    .then((res) => {
+      if (!res.ok) throw new Error(`quotes.json: HTTP ${res.status}`);
+      return res.json();
+    })
     .then((data) => {
-      const quote = pickQuote(data?.quotes);
+      const quotes = Array.isArray(data?.quotes) ? data.quotes.filter(isValidQuote) : [];
+      const quote = pickQuote(quotes);
       if (quote) {
         renderQuote(quote);
       }
     })
-    .catch(() => {});
+    .catch((err) => console.warn("Could not load quote:", err));
 
   window.addEventListener("resize", scheduleResize);
   watchDevicePixelRatio();
@@ -193,6 +197,15 @@ function render() {
     ctx.arc(sx, sy, size / 2, 0, Math.PI * 2);
     ctx.fill();
   }
+}
+
+function isValidQuote(q) {
+  return (
+    typeof q?.text === "string" &&
+    q.text.trim() !== "" &&
+    typeof q.author === "string" &&
+    q.author.trim() !== ""
+  );
 }
 
 // fill the (initially hidden) quote markup; all text goes through
