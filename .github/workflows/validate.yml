@@ -1,0 +1,60 @@
+name: Validate # Check quotes.json structure
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ${{ github.ref }}-validate
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  quotes:
+    timeout-minutes: 5
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Validate quotes.json
+        run: |
+          python3 - <<'EOF'
+          import json, sys
+
+          with open("quotes.json", encoding="utf-8") as f:
+              data = json.load(f)
+
+          quotes = data.get("quotes") if isinstance(data, dict) else None
+          errors = []
+          if not isinstance(quotes, list) or not quotes:
+              errors.append("'quotes' must be a non-empty list")
+              quotes = []
+
+          for i, q in enumerate(quotes):
+              if not isinstance(q, dict):
+                  errors.append(f"quotes[{i}]: must be an object")
+                  continue
+              for key in ("text", "author"):
+                  v = q.get(key)
+                  if not isinstance(v, str) or not v.strip():
+                      errors.append(f"quotes[{i}]: '{key}' must be a non-empty string")
+              link = q.get("link")
+              if link is not None and not (
+                  isinstance(link, str) and link.startswith(("http://", "https://"))
+              ):
+                  errors.append(f"quotes[{i}]: 'link' must be an http(s) URL")
+
+          if errors:
+              print("\n".join(errors))
+              sys.exit(1)
+          print(f"OK: {len(quotes)} quotes")
+          EOF
