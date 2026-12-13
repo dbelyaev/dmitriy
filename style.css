@@ -20,6 +20,7 @@ canvas {
 .noscript-fallback {
     position: fixed;
     inset: 0;
+    z-index: 2; /* above the (always present) .quote layer so it stays scrollable */
     overflow: auto;
     color: #fff;
     background: #000;
