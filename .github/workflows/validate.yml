@@ -29,6 +29,18 @@ jobs:
         run: |
           python3 - <<'EOF'
           import json, sys
+          from urllib.parse import urlsplit
+
+          def is_http_url(value):
+              # http(s) scheme + non-empty hostname; urlsplit raises ValueError
+              # on malformed hosts such as 'https://[broken'
+              if not isinstance(value, str):
+                  return False
+              try:
+                  parts = urlsplit(value)
+                  return parts.scheme in ("http", "https") and bool(parts.hostname)
+              except ValueError:
+                  return False
 
           with open("quotes.json", encoding="utf-8") as f:
               data = json.load(f)
@@ -48,9 +60,7 @@ jobs:
                   if not isinstance(v, str) or not v.strip():
                       errors.append(f"quotes[{i}]: '{key}' must be a non-empty string")
               link = q.get("link")
-              if link is not None and not (
-                  isinstance(link, str) and link.startswith(("http://", "https://"))
-              ):
+              if link is not None and not is_http_url(link):
                   errors.append(f"quotes[{i}]: 'link' must be an http(s) URL")
 
           if errors:
