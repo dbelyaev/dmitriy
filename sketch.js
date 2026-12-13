@@ -7,6 +7,8 @@ const config = {
   maxSize: 4, // pixel size at near plane
   baseColor: { r: 255, g: 255, b: 255 }, // base star color (white)
   colorVariation: 40, // +/- random variation per channel for tint
+  colorBuckets: 8, // distinct star colors; stars of one color are drawn in a single fill
+  maxDpr: 2, // cap canvas pixel density; tiny stars gain nothing above 2x
 };
 
 const canvas = document.createElement("canvas");
@@ -23,7 +25,8 @@ const MAX_DT = 50 / FRAME_MS; // clamp so a backgrounded tab doesn't cause a jum
 const reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
 
 let width, height;
-let stars = [];
+let palette = []; // palette[i] is the fill color of buckets[i]
+let buckets = []; // stars grouped by color so each group is one canvas fill
 let lastTs = null;
 let rafId = null;
 let resizePending = false;
@@ -75,7 +78,7 @@ function pickQuote(quotes) {
 // width/height stay in CSS pixels (star projection depends on them); the
 // backing store is scaled by devicePixelRatio and the context transformed
 function resizeCanvas() {
-  const dpr = window.devicePixelRatio || 1;
+  const dpr = Math.min(window.devicePixelRatio || 1, config.maxDpr);
   width = window.innerWidth;
   height = window.innerHeight;
   canvas.width = Math.round(width * dpr);
@@ -130,8 +133,12 @@ function applyMotionPreference() {
 function init() {
   resizeCanvas();
 
+  for (let i = 0; i < config.colorBuckets; i++) {
+    palette.push(makeColor());
+    buckets.push([]);
+  }
   for (let i = 0; i < config.numStars; i++) {
-    stars.push(makeStar(true));
+    buckets[i % buckets.length].push(makeStar(true));
   }
 
   fetch("quotes.json")
@@ -165,10 +172,12 @@ function tick(ts) {
 
 // advance star depths; `dt` is in 60Hz-frame units
 function step(dt) {
-  for (const star of stars) {
-    star.z -= config.speed * dt;
-    if (star.z <= 1) {
-      resetStar(star, false);
+  for (const bucket of buckets) {
+    for (const star of bucket) {
+      star.z -= config.speed * dt;
+      if (star.z <= 1) {
+        resetStar(star, false);
+      }
     }
   }
 }
@@ -180,21 +189,27 @@ function render() {
   const halfWidth = width / 2;
   const halfHeight = height / 2;
 
-  for (const star of stars) {
-    const sx = (star.x / star.z) * halfWidth + halfWidth;
-    const sy = (star.y / star.z) * halfHeight + halfHeight;
+  // one path + fill per color instead of per star
+  for (let i = 0; i < buckets.length; i++) {
+    ctx.fillStyle = palette[i];
+    ctx.beginPath();
 
-    if (sx < 0 || sx > width || sy < 0 || sy > height) {
-      resetStar(star, false);
-      continue;
+    for (const star of buckets[i]) {
+      const sx = (star.x / star.z) * halfWidth + halfWidth;
+      const sy = (star.y / star.z) * halfHeight + halfHeight;
+
+      if (sx < 0 || sx > width || sy < 0 || sy > height) {
+        resetStar(star, false);
+        continue;
+      }
+
+      const depthRatio = 1 - star.z / config.maxZ; // 0 (far) -> 1 (near)
+      const radius = lerp(config.minSize, config.maxSize, depthRatio) / 2;
+
+      ctx.moveTo(sx + radius, sy); // start a new subpath so arcs aren't joined by lines
+      ctx.arc(sx, sy, radius, 0, Math.PI * 2);
     }
 
-    const depthRatio = 1 - star.z / config.maxZ; // 0 (far) -> 1 (near)
-    const size = lerp(config.minSize, config.maxSize, depthRatio);
-
-    ctx.fillStyle = star.color;
-    ctx.beginPath();
-    ctx.arc(sx, sy, size / 2, 0, Math.PI * 2);
     ctx.fill();
   }
 }
@@ -251,15 +266,17 @@ function resetStar(star, randomDepth) {
   // for this depth — avoids an instant cull-and-respawn-at-maxZ on frame 1
   const maxX = Math.min(width / 2, z);
   const maxY = Math.min(height / 2, z);
-  const r = clamp(config.baseColor.r + random(-config.colorVariation, config.colorVariation), 0, 255);
-  const g = clamp(config.baseColor.g + random(-config.colorVariation, config.colorVariation), 0, 255);
-  const b = clamp(config.baseColor.b + random(-config.colorVariation, config.colorVariation), 0, 255);
 
   star.x = random(-maxX, maxX);
   star.y = random(-maxY, maxY);
   star.z = z;
-  star.color = `rgb(${r}, ${g}, ${b})`;
   return star;
+}
+
+// random slightly-tinted star color (rgb() string)
+function makeColor() {
+  const channel = (base) => Math.round(clamp(base + random(-config.colorVariation, config.colorVariation), 0, 255));
+  return `rgb(${channel(config.baseColor.r)}, ${channel(config.baseColor.g)}, ${channel(config.baseColor.b)})`;
 }
 
 function makeStar(randomDepth) {
