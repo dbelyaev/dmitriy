@@ -1,7 +1,7 @@
 // ----- Configurable parameters -----
 const config = {
   numStars: 600,
-  speed: 4, // depth units per frame
+  speed: 4, // depth units per 60Hz frame (scaled by elapsed time)
   maxZ: 1000, // spawn depth (far plane)
   minSize: 0.5, // pixel size at far plane
   maxSize: 4, // pixel size at near plane
@@ -18,8 +18,15 @@ const quoteEl = document.querySelector(".quote");
 const quoteTextEl = document.querySelector(".quote__text");
 const quoteAuthorEl = document.querySelector(".quote__author");
 
+const FRAME_MS = 1000 / 60;
+const MAX_DT = 50 / FRAME_MS; // clamp so a backgrounded tab doesn't cause a jump
+const reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+
 let width, height;
 let stars = [];
+let lastTs = null;
+let rafId = null;
+let resizePending = false;
 
 function random(min, max) {
   return min + Math.random() * (max - min);
@@ -65,9 +72,59 @@ function pickQuote(quotes) {
   return quotes[index];
 }
 
+// width/height stay in CSS pixels (star projection depends on them); the
+// backing store is scaled by devicePixelRatio and the context transformed
 function resizeCanvas() {
-  width = canvas.width = window.innerWidth;
-  height = canvas.height = window.innerHeight;
+  const dpr = window.devicePixelRatio || 1;
+  width = window.innerWidth;
+  height = window.innerHeight;
+  canvas.width = Math.round(width * dpr);
+  canvas.height = Math.round(height * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+
+// a DPR change (zoom, moving between monitors) doesn't fire "resize" on all
+// browsers; watch the current DPR and re-arm after each change
+function watchDevicePixelRatio() {
+  const mq = window.matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`);
+  mq.addEventListener(
+    "change",
+    () => {
+      scheduleResize();
+      watchDevicePixelRatio();
+    },
+    { once: true },
+  );
+}
+
+function scheduleResize() {
+  if (resizePending) return;
+  resizePending = true;
+  requestAnimationFrame(() => {
+    resizePending = false;
+    resizeCanvas();
+    render(); // resizing clears the canvas; repaint (matters when loop is paused)
+  });
+}
+
+function startLoop() {
+  if (rafId !== null) return;
+  lastTs = null;
+  rafId = requestAnimationFrame(tick);
+}
+
+function stopLoop() {
+  if (rafId !== null) cancelAnimationFrame(rafId);
+  rafId = null;
+}
+
+function applyMotionPreference() {
+  if (reducedMotionQuery.matches) {
+    stopLoop();
+    render();
+  } else {
+    startLoop();
+  }
 }
 
 function init() {
@@ -87,12 +144,32 @@ function init() {
     })
     .catch(() => {});
 
-  window.addEventListener("resize", resizeCanvas);
+  window.addEventListener("resize", scheduleResize);
+  watchDevicePixelRatio();
+  reducedMotionQuery.addEventListener("change", applyMotionPreference);
 
-  requestAnimationFrame(draw);
+  applyMotionPreference();
 }
 
-function draw() {
+function tick(ts) {
+  const dt = lastTs === null ? 0 : Math.min((ts - lastTs) / FRAME_MS, MAX_DT);
+  lastTs = ts;
+  step(dt);
+  render();
+  rafId = requestAnimationFrame(tick);
+}
+
+// advance star depths; `dt` is in 60Hz-frame units
+function step(dt) {
+  for (const star of stars) {
+    star.z -= config.speed * dt;
+    if (star.z <= 1) {
+      resetStar(star, false);
+    }
+  }
+}
+
+function render() {
   ctx.fillStyle = "#000";
   ctx.fillRect(0, 0, width, height);
 
@@ -100,11 +177,6 @@ function draw() {
   const halfHeight = height / 2;
 
   for (const star of stars) {
-    star.z -= config.speed;
-    if (star.z <= 1) {
-      resetStar(star, false);
-    }
-
     const sx = (star.x / star.z) * halfWidth + halfWidth;
     const sy = (star.y / star.z) * halfHeight + halfHeight;
 
@@ -121,8 +193,6 @@ function draw() {
     ctx.arc(sx, sy, size / 2, 0, Math.PI * 2);
     ctx.fill();
   }
-
-  requestAnimationFrame(draw);
 }
 
 // fill the (initially hidden) quote markup; all text goes through
