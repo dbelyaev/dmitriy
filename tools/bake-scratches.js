@@ -1,9 +1,10 @@
-// Optional offline rebuild: node tools/bake-scratches.js
+// Optional offline rebuild: node tools/bake-scratches.js [absolute-path-to-cwebp]
 // Requires Playwright Chromium and cwebp. Reuse the original VP8 colour
 // chunk so repeated bakes never recompress the wood grain.
 import { chromium } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
-import { readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { isAbsolute } from 'node:path'
 import assert from 'node:assert/strict'
 
 function drawMask(size) {
@@ -17,7 +18,10 @@ function drawMask(size) {
   ctx.transform(.979*scale,.204*scale,-.204*scale,.979*scale,0,0)
   ctx.translate(-span/2,-span/2)
   let seed = 1978
-  const random = () => (seed = seed * 16807 % 2147483647) / 2147483647
+  function random() {
+    seed = seed * 16807 % 2147483647
+    return seed / 2147483647
+  }
 
   for (let i=0;i<480;i++) {
     const length = 9 + 198*random()**4
@@ -66,6 +70,12 @@ function colourOffset(webp) {
   throw new Error('Expected a lossy WebP texture')
 }
 
+const cwebp = process.argv[2] ?? [
+  '/usr/bin/cwebp', '/opt/homebrew/bin/cwebp', '/usr/local/bin/cwebp'
+].find(existsSync)
+assert.ok(cwebp && isAbsolute(cwebp) && existsSync(cwebp),
+  'Pass the absolute path to cwebp as the first argument')
+
 const file = new URL('../assets/walnut.webp',import.meta.url)
 const wood = readFileSync(file)
 const colour = wood.subarray(colourOffset(wood))
@@ -75,7 +85,7 @@ const browser = await chromium.launch()
 try {
   const page = await browser.newPage()
   const png = await page.evaluate(drawMask,size)
-  const mask = execFileSync('cwebp',['-quiet','-m','6','-o','-','--','-'],{
+  const mask = execFileSync(cwebp,['-quiet','-m','6','-o','-','--','-'],{
     input: Buffer.from(png,'base64')
   })
   const packed = Buffer.concat([mask.subarray(0,colourOffset(mask)),colour])
