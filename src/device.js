@@ -7,7 +7,7 @@ const keys = {
 }
 
 // The GLB provides a local pivot and a stroke in metres on every key.
-export function connectDevice(view,canvas,{enabled,select,button,back}) {
+export function connectDevice(view,canvas,{enabled,inspecting,select,button,back}) {
   const lcd = view.model.getObjectByName('LCD')
   const display = createDisplay()
   const texture = new THREE.CanvasTexture(display.canvas)
@@ -47,6 +47,10 @@ export function connectDevice(view,canvas,{enabled,select,button,back}) {
   }
   function releaseAll() {
     if (gesture) finishOrbit(gesture.id,true)
+    if (pointers.size) {
+      pointers.clear()
+      canvas.style.cursor = 'grab'
+    }
     owners.clear()
     for (const id of held) update(id,true)
   }
@@ -123,7 +127,32 @@ export function connectDevice(view,canvas,{enabled,select,button,back}) {
     canvas.style.cursor = 'grab'
     if (zoom) select()
   }
+
+  // The inspection gesture is independent of the spring-loaded desk orbit.
+  // Track both contacts so lifting either finger can resume a one-finger turn.
+  const pointers = new Map()
+  function moveInspection(e) {
+    const previous = pointers.get(e.pointerId)
+    if (!previous) return
+    const dx = e.clientX-previous.clientX, dy = e.clientY-previous.clientY
+    if (pointers.size===1) {
+      const radians = Math.PI/(.65*Math.min(canvas.clientWidth,canvas.clientHeight))
+      view.rotate(dx*radians,dy*radians)
+    } else {
+      const other = [...pointers.values()].find(p=>p.pointerId!==e.pointerId)
+      const distance = p => Math.hypot(p.clientX-other.clientX,p.clientY-other.clientY)
+      if (distance(previous)>0 && distance(e)>0) view.magnify(distance(e)/distance(previous))
+    }
+    pointers.set(e.pointerId,e)
+  }
+  canvas.addEventListener('wheel', e => {
+    if (!inspecting()) return
+    e.preventDefault()
+    const unit = e.deltaMode===1 ? 16 : e.deltaMode===2 ? canvas.clientHeight : 1
+    view.magnify(Math.exp(-e.deltaY*unit*.0018))
+  },{passive:false})
   canvas.addEventListener('pointermove', e => {
+    if (inspecting()) return moveInspection(e)
     if (gesture) {
       if (e.pointerId===gesture.id) moveOrbit(e)
       return
@@ -136,6 +165,13 @@ export function connectDevice(view,canvas,{enabled,select,button,back}) {
     if (e.button!==0) return
     e.preventDefault()
     document.activeElement?.blur()
+    if (inspecting()) {
+      if (pointers.size===2) return
+      pointers.set(e.pointerId,e)
+      canvas.setPointerCapture(e.pointerId)
+      canvas.style.cursor = 'grabbing'
+      return
+    }
     if (view.atTable()) return beginOrbit(e)
     if (!enabled()) return
     const id=pick(e)
@@ -162,6 +198,11 @@ export function connectDevice(view,canvas,{enabled,select,button,back}) {
   }
   function endPointer(e) {
     const cancelled = e.type!=='pointerup'
+    if (pointers.has(e.pointerId)) {
+      if (!cancelled) moveInspection(e)
+      pointers.delete(e.pointerId)
+      if (!pointers.size) canvas.style.cursor = 'grab'
+    }
     if (gesture?.id===e.pointerId) {
       if (!cancelled) moveOrbit(e)
       finishOrbit(e.pointerId,cancelled)
@@ -175,6 +216,20 @@ export function connectDevice(view,canvas,{enabled,select,button,back}) {
   window.addEventListener('keydown', e=>{
     if (e.metaKey || e.ctrlKey || e.altKey || document.querySelector('dialog[open]')) return
     if (e.code==='Escape') return back()
+    if (inspecting()) {
+      const step = Math.PI/12
+      switch (e.key) {
+        case 'ArrowLeft': view.rotate(-step,0); break
+        case 'ArrowRight': view.rotate(step,0); break
+        case 'ArrowUp': view.rotate(0,-step); break
+        case 'ArrowDown': view.rotate(0,step); break
+        case '+': case '=': view.magnify(1.2); break
+        case '-': view.magnify(1/1.2); break
+        default: return
+      }
+      e.preventDefault()
+      return
+    }
     const focused = e.target.closest('button')
     const activate = focused && (e.code==='Space' || e.code==='Enter')
     const id = activate ? focused.dataset.key : keys[e.code]

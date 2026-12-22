@@ -29,6 +29,65 @@ test('WebGL draws the tabletop and the device opens when clicked', async ({page}
 test.describe('Touch-enabled browser', () => {
   test.use({hasTouch:true, reducedMotion:'reduce'})
 
+  test('Inspection turns and zooms the device, then Escape restores the desk', async ({page}) => {
+    await page.setViewportSize({width:900,height:600})
+    await page.goto('/')
+    const inspect = button(page,'Осмотреть приставку')
+    await inspect.click()
+    await expect(page.locator('#inspect-hint')).toBeVisible()
+    await expect(button(page,'Назад')).toBeHidden()
+    await expect(button(page,'Нажмите на игру')).toBeHidden()
+
+    // Sample only the stationary model, excluding the controls and hints.
+    const centre = () => page.screenshot({clip:{x:300,y:200,width:300,height:200}})
+    const front = await centre()
+    await page.mouse.move(250,300)
+    await page.mouse.down()
+    await page.mouse.move(640,300) // Half a turn at this viewport size.
+    await page.mouse.up()
+    await expect.poll(async () => (await centre()).equals(front)).toBe(false)
+    const rear = await centre()
+    await page.mouse.wheel(0,-200)
+    await expect.poll(async () => (await centre()).equals(rear)).toBe(false)
+
+    await page.keyboard.press('Escape')
+    await expect(button(page,'Нажмите на игру')).toBeVisible()
+    await expect(inspect).toHaveAttribute('aria-pressed','false')
+    await page.locator('canvas').click()
+    await expect(button(page,'Игра А')).toBeVisible()
+  })
+
+  test('Toggling inspection resumes the race and restores the game Back button', async ({page}) => {
+    await page.clock.install()
+    await page.goto('/')
+    await button(page,'Нажмите на игру').tap()
+    await button(page,'Игра Б').tap()
+    await button(page,'Запуск').tap()
+    const status = page.locator('#status')
+    await expect(status).toHaveText('На старт!')
+    const inspect = button(page,'Осмотреть приставку')
+    const back = button(page,'Назад')
+    await expect(back).toBeVisible()
+    await inspect.tap()
+    await expect(page.locator('#inspect-hint')).toBeVisible()
+    await expect(back).toBeHidden()
+    await expect(button(page,'Игра Б')).toBeHidden()
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('+')
+    await page.clock.fastForward(7000)
+    await inspect.tap()
+    await expect(back).toBeVisible()
+    await expect(status).toBeVisible()
+    await expect(status).toHaveText('На старт!')
+    await page.clock.fastForward(3300)
+    await expect(status).toHaveText('Внимание!')
+    await button(page,'Время').tap()
+    await expect(status).toContainText('«Время»')
+    await back.tap()
+    await expect(button(page,'Нажмите на игру')).toBeVisible()
+    await expect(back).toBeHidden()
+  })
+
   test('Mouse, touch and keyboard can start a race and steer past a barrier', async ({page}) => {
     // Keep normal randomness during WebGL setup. In game A a roll of 0.9
     // blocks both outside lanes, so only one move from the right scores.

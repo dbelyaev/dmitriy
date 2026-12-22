@@ -1,5 +1,5 @@
 import * as THREE from '../vendor/three.min.js'
-import { createTable } from './table.js'
+import { createTable } from './table.js?v=2'
 import { TableOrbit } from './orbit.js'
 
 function studio(renderer) {
@@ -34,7 +34,7 @@ function studio(renderer) {
 
 
 export async function createScene(canvas) {
-  const renderer = new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'low-power'})
+  const renderer = new THREE.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:'low-power'})
   renderer.toneMapping = THREE.NeutralToneMapping
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = THREE.PCFShadowMap
@@ -47,7 +47,9 @@ export async function createScene(canvas) {
   ])
   const model = asset.scene
   // Ground the back of the case on the desk, independent of the GLB pivot.
-  model.position.z = -new THREE.Box3().setFromObject(model,true).min.z
+  const bounds = new THREE.Box3().setFromObject(model,true)
+  const rotatedBounds = bounds.clone()
+  model.position.z = -bounds.min.z
   model.traverse(item => {
     if (item.isMesh) item.castShadow = item.receiveShadow = true
   })
@@ -66,7 +68,11 @@ export async function createScene(canvas) {
   scene.add(model,table,daylight,fill)
 
   const orbit = new TableOrbit()
+  const axis = new THREE.Vector3()
+  const rotation = model.quaternion.clone()
+  const turn = rotation.clone()
   const reduced = matchMedia('(prefers-reduced-motion: reduce)')
+  let lift = 0, scale = 1, targetScale = 1
   let focus = 0, aspect = 1, flight = null, paused = false
   let request = 0, lastDraw = -Infinity, dirty = true
   const atTable = () => focus===0 && !flight && !paused && !document.hidden
@@ -83,28 +89,35 @@ export async function createScene(canvas) {
     request = 0
     // Limit just the resting motion to ~30 fps. Flight, spring, and input
     // use the full refresh rate. The close view still renders on demand.
-    if (!dirty && !flight && orbit.released===null && now-lastDraw<32) {
+    if (atTable() && !dirty && orbit.released===null && now-lastDraw<32) {
       schedule()
       return
     }
     dirty = false
+    const dt = Math.min(.05,(now-lastDraw)/1000)
     lastDraw = now
     if (flight) {
-      const {from,target,start,duration,done} = flight
+      const {from,fromLift,target,start,duration,done} = flight
       const t = reduced.matches ? 1 : THREE.MathUtils.clamp((now-start)/duration,0,1)
-      focus = THREE.MathUtils.lerp(from,target,t*t*t*(10+t*(6*t-15)))
+      const progress = t*t*t*(10+t*(6*t-15))
+      focus = THREE.MathUtils.lerp(from,target==='table' ? 0 : 1,progress)
+      lift = THREE.MathUtils.lerp(fromLift,target==='inspect' ? 1 : 0,progress)
+      if (fromLift || lift) renderer.shadowMap.needsUpdate = true
       if (t===1) {
         flight = null
-        orbit.reset()
-        if (!target && !reduced.matches) orbit.release(now)
+        if (target==='close' || reduced.matches) orbit.reset()
+        if (target==='table' && !reduced.matches) orbit.release(now)
         done()
       }
     } else if (atTable()) {
       orbit.update(now,reduced.matches)
+    } else if (scale!==targetScale) {
+      scale = THREE.MathUtils.damp(scale,targetScale,18,dt)
+      if (reduced.matches || Math.abs(scale-targetScale)<.001) scale = targetScale
     }
     pose()
     renderer.render(scene,camera)
-    if (flight || (atTable() && !orbit.held && !reduced.matches)) schedule()
+    if (flight || scale!==targetScale || (atTable() && !orbit.held && !reduced.matches)) schedule()
   }
   function pose() {
     // Parallel projection throughout the flight. At the end the optical
@@ -124,7 +137,20 @@ export async function createScene(canvas) {
     camera.translateY(orbit.y*(1-focus))
     const overview = Math.max(.142, .151/aspect)
     const close = Math.max(.086, .119/aspect)
-    const height = THREE.MathUtils.lerp(overview,close,zoom)
+    // The desk must be gone before a tilted case can intersect its plane.
+    table.visible = lift < .4
+    table.material.uniforms.opacity.value = 1-THREE.MathUtils.smoothstep(lift,0,.4)
+    model.quaternion.identity().slerp(rotation,THREE.MathUtils.smoothstep(lift,.4,1))
+    let height = THREE.MathUtils.lerp(overview,close,zoom)
+    if (lift) {
+      // Allow room for the hint even when the long edge turns vertical.
+      // Apply the user's zoom after fitting the rotated case.
+      model.updateMatrix()
+      rotatedBounds.copy(bounds).applyMatrix4(model.matrix)
+      const span = rotatedBounds.max.y-rotatedBounds.min.y
+      const inspection = Math.max(.11,.144/aspect,span/.78)/scale
+      height += (inspection-close)*lift
+    }
     const half = height/2
     Object.assign(camera,{top:half,bottom:-half,left:-half*aspect,right:half*aspect})
     camera.updateProjectionMatrix()
@@ -151,8 +177,25 @@ export async function createScene(canvas) {
   }
   function fly(target,done) {
     // Freeze the current orbit through the flight, even mid-rebound.
-    const duration = 880 + 430*Math.abs(orbit.yaw)/Math.PI
-    flight = {from:focus,target,done,start:performance.now(),duration}
+    if (target==='inspect') {
+      rotation.setFromAxisAngle(axis.set(-.8,.5,-.3).normalize(),.32)
+      scale = 1
+    }
+    targetScale = scale
+    const duration = target==='inspect' || lift ? 720 : 880 + 430*Math.abs(orbit.yaw)/Math.PI
+    flight = {from:focus,fromLift:lift,target,done,start:performance.now(),duration}
+    invalidate()
+  }
+  // Apply turns around screen axes so dragging stays natural even upside down.
+  function rotate(dx,dy) {
+    const angle = Math.hypot(dx,dy)
+    if (!angle) return
+    turn.setFromAxisAngle(axis.set(dy,dx,0).normalize(),angle)
+    rotation.premultiply(turn).normalize()
+    invalidate(true)
+  }
+  function magnify(factor) {
+    targetScale = THREE.MathUtils.clamp(targetScale*factor,.55,3)
     invalidate()
   }
   function pauseOrbit(value) {
@@ -160,5 +203,5 @@ export async function createScene(canvas) {
     invalidate()
   }
   reduced.addEventListener('change',() => invalidate())
-  return {model,camera,invalidate,hitsModel,fly,orbit,atTable,pauseOrbit}
+  return {model,camera,invalidate,hitsModel,fly,orbit,atTable,pauseOrbit,rotate,magnify}
 }

@@ -9,7 +9,8 @@ export async function createTable() {
   wood.wrapS = wood.wrapT = THREE.MirroredRepeatWrapping
   wood.anisotropy = 4
   const material = new THREE.ShaderMaterial({
-    uniforms: { wood: { value: wood } },
+    transparent: true,
+    uniforms: { wood: { value: wood }, opacity: { value: 1 } },
     vertexShader: `
       varying vec2 desk;
       void main() {
@@ -18,6 +19,7 @@ export async function createTable() {
       }`,
     fragmentShader: `
       uniform sampler2D wood;
+      uniform float opacity;
       varying vec2 desk;
 
       // Rounded footprint in metres. A large window to the left casts
@@ -54,7 +56,7 @@ export async function createTable() {
         vec2 mirror=p+.0062*eye.xy;
         float edgeGlow=(1.-smoothstep(-.003,.005,footprint(mirror)))*smoothstep(0.,.002,d);
         vec3 colour=(diffuse+reflection*shadow)*contact + vec3(1.,.8,.55)*edgeGlow*.021;
-        gl_FragColor=vec4(colour,1.);
+        gl_FragColor=vec4(colour,opacity);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`

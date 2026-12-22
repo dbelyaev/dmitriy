@@ -15,7 +15,10 @@ main::after {
   pointer-events: none;
   background: radial-gradient(ellipse at 48% 46%, transparent 37%, #17080526 69%, #0f02028a 110%);
 }
-canvas { width: 100%; height: 100%; display: block; touch-action: none; outline: none }
+canvas {
+  width: 100%; height: 100%; display: block; touch-action: none; outline: none;
+  background: radial-gradient(ellipse at 48% 40%, #564b42, #2d2724 60%, #171415);
+}
 .sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
 #loading, noscript {
   position: absolute;
@@ -59,6 +62,7 @@ nav button, #back {
 #back { left: max(var(--gutter),env(safe-area-inset-left)); width:auto; padding:0 16px; font-size:14px }
 #back svg { width: 18px }
 nav button:hover, #back:hover { background:#210d07de }
+#inspect[aria-pressed="true"] { color:#2d211c; background:#fff1d8 }
 #sound:not(.muted) .silent, #sound.muted .waves { display:none }
 #keypad { position:absolute; inset:0; pointer-events:none }
 #keypad button {
@@ -107,6 +111,12 @@ nav button:hover, #back:hover { background:#210d07de }
 }
 #approach { text-shadow: inherit; pointer-events: auto; padding: 9px 16px; letter-spacing: inherit }
 #approach svg { width:18px; transform:rotate(-6deg); filter:drop-shadow(0 1px 2px #260800) }
+#inspect-hint { font-size:clamp(14px,1.5vw,16px); text-wrap:balance }
+#inspect-hint span:last-child { display:none }
+@media (pointer:coarse) {
+  #inspect-hint span:first-child { display:none }
+  #inspect-hint span:last-child { display:inline }
+}
 #status, #steering { font-size:clamp(14px,1.6vw,17px) }
 #steering { display:flex; gap:34px }
 #steering button { pointer-events:auto; text-shadow:inherit; position:relative; touch-action:none }
