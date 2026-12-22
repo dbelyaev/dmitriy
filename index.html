@@ -9,7 +9,7 @@
   <meta name="theme-color" content="#33180d">
   <title>dmitriy.io</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=2">
+  <link rel="stylesheet" href="style.css?v=3">
   <link rel="modulepreload" href="vendor/three.min.js?v=3">
   <script type="module" src="src/main.js?v=3"></script>
 </head>
@@ -39,7 +39,8 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.7 8a4.3 4.3 0 1 1 7.4 3c-1.4 1.5-3.1 1.8-3.1 4M12 19.3v.3"/></svg>
       </button>
     </nav>
-    <div id="keypad" role="group" aria-label="Кнопки на корпусе" hidden>
+    <fieldset id="keypad" hidden>
+      <legend class="sr-only">Кнопки на корпусе</legend>
       <button data-key="game_a" aria-label="Игра А" aria-keyshortcuts="A"></button>
       <button data-key="game_b" aria-label="Игра Б" aria-keyshortcuts="B"></button>
       <button data-key="speed" aria-label="Скорость" aria-keyshortcuts="S"></button>
@@ -51,7 +52,7 @@
         <button data-key="left" aria-label="Добавить час" aria-keyshortcuts="ArrowLeft"></button>
         <button data-key="right" aria-label="Добавить минуту" aria-keyshortcuts="ArrowRight"></button>
       </div>
-    </div>
+    </fieldset>
     <div id="guide" hidden>
       <button id="approach">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3.5 20 13l-7 1.1L9.8 21Z"/></svg>

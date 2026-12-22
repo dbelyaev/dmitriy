@@ -57,10 +57,14 @@ export class Watch {
       this.initialDraft=id==='alarm' && this.alarm>=0 ? this.alarm : this.minutes(now)
       this.draft=this.initialDraft
     } else if (this.editing) {
-      if (id==='left') this.draft=(this.draft+60)%day
-      if (id==='right') this.draft=Math.floor(this.draft/60)*60+(this.draft+1)%60
-      if (id==='start') this.saveDraft(now)
+      this.adjustDraft(id,now)
     }
+  }
+
+  adjustDraft(id,now) {
+    if (id==='left') this.draft=(this.draft+60)%day
+    if (id==='right') this.draft=Math.floor(this.draft/60)*60+(this.draft+1)%60
+    if (id==='start') this.saveDraft(now)
   }
 
   saveDraft(now) {

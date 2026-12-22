@@ -176,6 +176,7 @@ test.describe('Touch-enabled browser', () => {
     await expect(approach).toBeVisible()
     await approach.press('Enter')
     await expect(button(page,'Игра А')).toBeFocused()
+    await expect(page.getByRole('group',{name:'Кнопки на корпусе',exact:true})).toBeVisible()
     await page.keyboard.press('Tab')
     await expect(button(page,'Игра Б')).toBeFocused()
     await page.keyboard.press('Enter')
@@ -185,6 +186,10 @@ test.describe('Touch-enabled browser', () => {
 
     for (const [width,height] of [[1280,800],[390,844],[844,390]]) {
       await page.setViewportSize({width,height})
+      // Browser fieldset styles must not move or inset the key overlay.
+      const keypad = page.locator('#keypad')
+      expect(await keypad.boundingBox()).toEqual(await page.locator('canvas').boundingBox())
+      expect(await keypad.evaluate(el => el.offsetWidth-el.clientWidth)).toBe(0)
       // The overhead view fits 119 × 86 mm. Hit-test each GLB pivot against
       // the actual page, including anything that could cover a button.
       await expect.poll(() => page.evaluate(keys => {
