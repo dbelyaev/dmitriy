@@ -42,3 +42,7 @@ Thumbs.db
 
 # Claude Code
 .claude/
+
+# Local dependencies and optional static build
+node_modules/
+dist/

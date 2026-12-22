@@ -1,0 +1,35 @@
+import { digits, lanes, obstacle } from './lcd.js'
+
+const scoreDigits = n => digits(String(n).padStart(4,' '))
+
+export function raceFrame(race) {
+  if (race.phase === 'off') return []
+  const frame = ['mode.' + race.mode]
+  if (race.holding) return [...frame, ...scoreDigits(Math.min(race.best[race.mode], 9999))]
+  if (race.phase === 'ready') return [...frame, ...scoreDigits(race.speed)]
+  if (race.blinks % 2 === 0) frame.push(...scoreDigits(race.score))
+  if (race.phase === 'grid') return [...frame, ...lanes.slice(-race.lives).map(lane => 'car.'+lane)]
+  if (race.phase === 'starting') return [...frame, 'car.'+lanes[race.lane]]
+  if (race.phase === 'over') return frame
+  for (let i=0; i<race.lives; i++) frame.push('life.' + i)
+  frame.push('car.' + lanes[race.lane])
+  race.rows.forEach((mask,row) => {
+    // The roadside markings enter from the horizon, one every three steps.
+    if (row <= race.steps+1 && (race.steps+1-row)%3 === 0) {
+      frame.push('edge.'+row+'.left', 'edge.'+row+'.right')
+    }
+    if (row <= race.steps-2 && (race.steps-2-row)%6 === 0) frame.push('rally.'+(5-row))
+    lanes.forEach((lane,i) => {
+      if (mask & (1 << i)) frame.push(...obstacle(row,lane))
+    })
+  })
+  return frame
+}
+
+export function clockFrame(minutes, showColon, bell) {
+  const hours = Math.floor(minutes / 60)
+  const display = digits(String(hours * 100 + minutes % 60).padStart(4,'0'))
+  if (showColon) display.push('colon.top','colon.bottom')
+  if (bell) display.push('alarm')
+  return display
+}

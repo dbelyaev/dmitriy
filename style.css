@@ -1,87 +1,131 @@
-html,
-body {
-    background: #000;
+* { box-sizing: border-box }
+[hidden] { display: none !important }
+:root {
+  color: #fff5dd;
+  font: 16px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+  --gutter: clamp(16px, 3vw, 38px);
+  --edge: max(var(--gutter), env(safe-area-inset-top));
 }
-
-body {
-    margin: 0;
-    padding: 0;
-    overflow: hidden;
+body { margin: 0; overflow: hidden; background: #30170e }
+main { position: fixed; inset: 0; user-select: none; -webkit-user-select: none }
+main::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 48% 46%, transparent 37%, #17080526 69%, #0f02028a 110%);
 }
-
-canvas {
-    display: block;
-    position: fixed;
-    inset: 0;
-    width: 100%;
-    height: 100%;
+canvas { width: 100%; height: 100%; display: block; touch-action: none; outline: none }
+.sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
+#loading, noscript {
+  position: absolute;
+  inset: 50% 0 auto;
+  transform: translateY(-50%);
+  text-align: center;
+  padding: 0 25px;
 }
-
-.noscript-fallback {
-    position: fixed;
-    inset: 0;
-    z-index: 2; /* above the (always present) .quote layer so it stays scrollable */
-    overflow: auto;
-    color: #fff;
-    background: #000;
-    font-family: sans-serif;
-    text-align: center;
-    padding: 2rem;
-    box-sizing: border-box;
+@media (scripting:none) { #loading { display:none } }
+button {
+  color: inherit;
+  background: transparent;
+  border: 0;
+  font: inherit;
+  padding: 0;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  touch-action: manipulation;
+  gap: 9px;
 }
-
-.quote {
-    position: fixed;
-    inset: 0;
-    z-index: 1; /* above the fixed canvas, which is appended later in the DOM */
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", Helvetica, Arial, sans-serif;
-    font-size: max(20px, 2.5vw);
-    line-height: 1.5;
+button:focus-visible { outline: 2px solid currentColor; outline-offset: 4px }
+svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round }
+nav, #back {
+  top: var(--edge);
+  position: absolute;
+  display: flex;
+  z-index: 1;
 }
-
-.quote__figure {
-    margin: 0;
-    max-width: 70vw;
-    text-align: center;
+nav { right: max(var(--gutter),env(safe-area-inset-right)); gap: 10px }
+nav button, #back {
+  background: #160b078a;
+  border: 1px solid #ffe7c842;
+  box-shadow: 0 2px 8px #17070229;
+  width: 44px;
+  height: 44px;
+  border-radius: 24px;
+  transition: background .16s;
 }
-
-.quote__text {
-    margin: 0;
-    font-weight: 300;
-    color: rgba(255, 255, 255, 0.9);
-    text-wrap: balance;
+#back { left: max(var(--gutter),env(safe-area-inset-left)); width:auto; padding:0 16px; font-size:14px }
+#back svg { width: 18px }
+nav button:hover, #back:hover { background:#210d07de }
+#sound:not(.muted) .silent, #sound.muted .waves { display:none }
+#guide {
+  position: absolute;
+  bottom: max(5.5vh,env(safe-area-inset-bottom),22px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(94vw,780px);
+  display: flex;
+  justify-content: center;
+  z-index: 1;
+  text-shadow: 0 2px 6px #140401, 0 1px 2px #1f0c07;
+  pointer-events: none;
+  text-align: center;
+  letter-spacing:.01em;
+  font-weight:500;
 }
-
-.quote__text::before {
-    content: "“";
+#approach { text-shadow: inherit; pointer-events: auto; padding: 9px 16px; letter-spacing: inherit }
+#approach svg { width:18px; transform:rotate(-6deg); filter:drop-shadow(0 1px 2px #260800) }
+#status, #steering { font-size:clamp(14px,1.6vw,17px) }
+#steering { display:flex; gap:34px }
+#steering button { pointer-events:auto; text-shadow:inherit; position:relative; touch-action:none }
+#steering button::after { content:""; position:absolute; inset:-13px -14px }
+#steering button:hover { color:white }
+#steering button:active { color:#ffba89 }
+@media (orientation:portrait) and (pointer:coarse) {
+  #steering { width:min(82vw,450px); justify-content:space-between }
+  #steering button {
+    min-height:52px;
+    padding:0 23px;
+    border:1px solid #ffe7c842;
+    background:#160b078a;
+    border-radius:30px;
+    font-size:16px;
+  }
 }
-
-.quote__text::after {
-    content: "”";
+dialog {
+  color:#29231c;
+  width:min(92vw,540px);
+  max-height:88dvh;
+  background:#f7efda;
+  border:1px solid #fff3de;
+  padding:clamp(21px,4vw,36px);
+  box-shadow:0 16px 80px #10030094;
+  border-radius:5px;
+  font-size:15px;
+  line-height:1.45;
+  overscroll-behavior:contain;
 }
-
-.quote__author {
-    margin-top: 0.9em;
-    font-size: 0.6em;
-    font-weight: 400;
-    color: rgba(200, 200, 200, 0.59);
-    text-wrap: balance;
+dialog::backdrop { background:#13080299; backdrop-filter: blur(6px) }
+dialog form button { position:absolute; top:12px; right:12px; width:40px; height:40px }
+h2 { font-size:24px; text-transform:uppercase; letter-spacing:.1em; color:#a32621; margin:0 }
+dl { display:grid; grid-template-columns:auto 1fr; gap:14px 20px; padding:20px 0; border-block:1px solid #3829124a }
+dd { margin:0 }
+dt { white-space:nowrap }
+kbd { display:inline-block; border:1px solid #7b684c; border-bottom-width:2px; border-radius:4px; min-width:24px; text-align:center; font:600 13px/21px system-ui; padding:1px 4px }
+.prizes { margin-bottom:0; font-size:14px }
+@media (max-width:550px) {
+  #guide { bottom: max(12vh,env(safe-area-inset-bottom)) }
+  dialog { font-size:14px }
+  dl { gap:12px }
 }
-
-.quote__link {
-    color: inherit;
-    text-decoration: none;
-    cursor: pointer;
-}
-
-.quote__link:hover {
-    text-decoration: underline;
-}
-
-.quote__link:focus-visible {
-    outline: 1px solid rgba(255, 255, 255, 0.8);
-    outline-offset: 2px;
+@media (orientation:landscape) and (max-height:650px) {
+  :root { --gutter:10px }
+  #guide { bottom:2.25vh; font-size:14px }
+  #status, #steering { font-size:13px }
+  nav button, #back { width:38px; height:38px }
+  #back { padding:0 }
+  #back span { display:none }
+  nav { flex-direction:column }
 }

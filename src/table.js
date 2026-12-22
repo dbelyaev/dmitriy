@@ -1,0 +1,63 @@
+import * as THREE from '../vendor/three.min.js'
+
+// One continuous plane in the model's XY coordinates. All camera poses
+// look down, so even a very wide window never sees the edge of the desk.
+export async function createTable() {
+  const walnut = new URL('../assets/walnut.webp', import.meta.url).href
+  const wood = await new THREE.TextureLoader().loadAsync(walnut)
+  wood.colorSpace = THREE.SRGBColorSpace
+  wood.wrapS = wood.wrapT = THREE.MirroredRepeatWrapping
+  wood.anisotropy = 4
+  const material = new THREE.ShaderMaterial({
+    uniforms: { wood: { value: wood } },
+    vertexShader: `
+      varying vec2 desk;
+      void main() {
+        desk = position.xy;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.);
+      }`,
+    fragmentShader: `
+      uniform sampler2D wood;
+      varying vec2 desk;
+
+      // Rounded footprint in metres. A large window to the left casts
+      // a soft penumbra across the lacquer, plus a tight contact shadow.
+      float footprint(vec2 p) {
+        vec2 q = abs(p) - vec2(.0545,.032);
+        return length(max(q,0.)) + min(max(q.x,q.y),0.) - .0015;
+      }
+      float pane(float p, float size) {
+        return 1.-smoothstep(size-.012,size+.012,abs(p));
+      }
+      void main() {
+        vec2 p=desk;
+        vec2 uv=mat2(.979,-.204,.204,.979)*p/.29 + vec2(.49,.53);
+        vec3 walnut=texture2D(wood,uv).rgb;
+        float grain=dot(walnut,vec3(.31,.62,.07));
+        walnut=mix(walnut,vec3(grain),.14);
+        float d=max(0.,footprint(p));
+        float contact=1.-.77*exp(-d*480.)-.12*exp(-d*105.);
+        float shadow=smoothstep(-.0048,.0055,footprint(p-vec2(.007,-.0062)));
+        float light=.59+.48*exp(-45.*dot(p+vec2(.098,-.02),p+vec2(.098,-.02)));
+        vec3 diffuse = walnut*light*vec3(.92,.81,.75)*mix(.35,1.,shadow);
+
+        // Window reflected in the finish. Its position follows the camera.
+        vec3 eye=vec3(viewMatrix[0].z,viewMatrix[1].z,viewMatrix[2].z);
+        vec2 ray=p-.143*eye.xy/max(eye.z,.3);
+        vec2 glass=mat2(.88,-.475,.475,.88)*(ray-vec2(-.162,.169));
+        float highlight=pane(glass.x,.051)*pane(glass.y,.103);
+        highlight*=.28+.72*smoothstep(.001,.011,abs(glass.x));
+        highlight*=.45+.55*smoothstep(.001,.014,abs(glass.y+.027));
+        float haze=exp(-dot(glass,glass)*80.);
+        vec3 reflection=vec3(.85,.91,1.)*(.117*highlight+.034*haze);
+        reflection*=.82+grain*1.65;
+        vec2 mirror=p+.0062*eye.xy;
+        float edgeGlow=(1.-smoothstep(-.003,.005,footprint(mirror)))*smoothstep(0.,.002,d);
+        vec3 colour=(diffuse+reflection*shadow)*contact + vec3(1.,.8,.55)*edgeGlow*.021;
+        gl_FragColor=vec4(colour,1.);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`
+  })
+  return new THREE.Mesh(new THREE.PlaneGeometry(100,100),material)
+}

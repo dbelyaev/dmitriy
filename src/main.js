@@ -1,0 +1,211 @@
+import { createScene } from './scene.js'
+import { connectDevice } from './device.js'
+import { createPiezo } from './audio.js'
+import { Race } from './race.js'
+import { Watch } from './clock.js'
+import { raceFrame } from './display.js'
+
+const $ = selector => document.querySelector(selector)
+const loading = $('#loading')
+const prefix = 'im23.'
+function read(key, fallback, min=0, max=Number.MAX_SAFE_INTEGER) {
+  try {
+    const stored = localStorage.getItem(prefix+key)
+    const n = Number(stored)
+    if (stored !== null && Number.isSafeInteger(n) && n>=min && n<=max) return n
+  } catch { /* Storage can be blocked, including on file URLs. */ }
+  return fallback
+}
+function save(key, value) {
+  try { localStorage.setItem(prefix+key, String(value)) } catch { /* Keep playing in memory. */ }
+}
+
+async function loadPiezo() {
+  try {
+    const response = await fetch(new URL('../assets/piezo.wav', import.meta.url))
+    if (!response.ok) throw new Error('piezo.wav: HTTP ' + response.status)
+    return await createPiezo(new Uint8Array(await response.arrayBuffer()))
+  } catch (error) {
+    console.warn('Звук недоступен', error)
+    $('#sound').hidden = true
+    return {unlock(){},play(){},silence(){}}
+  }
+}
+
+async function main() {
+  const canvas = $('canvas')
+  const [view,piezo] = await Promise.all([createScene(canvas),loadPiezo()])
+  const dialog = $('dialog')
+  const guide = $('#guide')
+  const approach = $('#approach')
+  const back = $('#back')
+  const status = $('#status')
+  const steering = $('#steering')
+  const sound = $('#sound')
+  const race = new Race({
+    best: { a:read('best.a',0), b:read('best.b',0) },
+    record: (mode,total) => save('best.'+mode,total)
+  })
+  const watch = new Watch(read('offset',0,-1439,1439), read('alarm',-1,-1,1439), save)
+  let muted = !!read('muted',0,0,1)
+  let pose = 'table'
+  const enabled = () => pose==='close' && !document.hidden && !dialog.open
+  const device = connectDevice(view,canvas,{ enabled, select:zoomIn, button, back:zoomOut })
+
+  function play(tone) {
+    if (!muted) piezo.play(tone)
+  }
+  function soundIcon() {
+    sound.classList.toggle('muted',muted)
+    sound.title = muted ? 'Включить звук' : 'Выключить звук'
+    sound.setAttribute('aria-label',sound.title)
+  }
+  function unlock() {
+    if (!muted) piezo.unlock()
+  }
+  document.addEventListener('pointerdown',unlock,true)
+  document.addEventListener('keydown',unlock,true)
+  sound.onclick = () => {
+    muted = !muted
+    if (muted) piezo.silence()
+    else unlock()
+    save('muted',Number(muted))
+    soundIcon()
+    sound.blur()
+  }
+
+  function hint() {
+    if (watch.ringingUntil) return 'Будильник · Нажмите любую кнопку на корпусе'
+    if (watch.editing) {
+      const label = watch.screen==='alarm' ? 'Будильник' : 'Часы'
+      return label+' · ← часы · → минуты · «Запуск» сохранит'
+    }
+    if (watch.screen) return 'Нажмите «Время», чтобы вернуться'
+    if (race.holding) return 'Рекорд игры '+(race.mode==='a'?'А':'Б')+' · '+race.best[race.mode]
+    switch (race.phase) {
+      case 'off': return 'Выберите «Игру А» или «Игру Б»'
+      case 'ready': return 'Выберите скорость и нажмите «Запуск»'
+      case 'grid': return 'На старт!'
+      case 'starting': return 'Внимание!'
+      case 'crash': return 'Столкновение'
+      case 'over': return 'Игра окончена · Счёт '+race.total+' · «Запуск» для новой игры'
+      case 'bonus': return 'Бонус · Все три попытки восстановлены'
+      case 'lap': return 'Круг пройден · Счёт '+race.total
+      case 'racing': return ''
+    }
+  }
+
+  // Preserve the time until the next step while paused. Steering and
+  // repainting the LCD never reset a running deadline.
+  let timer = null, remaining = null, deadline
+  function sync() {
+    const clock = watch.screen || watch.ringingUntil
+    const running = enabled() && !clock && race.delay !== null
+    if (!running && timer !== null) {
+      clearTimeout(timer)
+      timer = null
+      remaining = Math.max(0,deadline-performance.now())
+      piezo.silence()
+    } else if (running && timer === null) {
+      const delay = remaining ?? race.delay
+      remaining = null
+      deadline = performance.now()+delay
+      timer = setTimeout(() => {
+        timer = null
+        play(race.advance())
+        sync()
+      },delay)
+    }
+    device.show(clock ? watch.frame() : raceFrame(race))
+    const message = hint()
+    steering.hidden = pose!=='close' || message!==''
+    status.hidden = pose!=='close' || message===''
+    if (status.textContent !== message) status.textContent = message
+  }
+
+  function button(id,down,cancelled) {
+    if (!down) {
+      play(race.release(id,cancelled))
+    } else if (watch.ringingUntil) {
+      watch.ringingUntil = 0
+      piezo.silence()
+    } else if (watch.editing || ['time','alarm','clock'].includes(id)) {
+      race.release('start',true)
+      watch.press(id)
+    } else if (!watch.screen || (['game_a','game_b'].includes(id) && (race.waiting || race.phase==='off'))) {
+      watch.screen = null
+      play(race.press(id))
+    }
+    sync()
+  }
+
+  function fly(close) {
+    pose = 'moving'
+    back.hidden = guide.hidden = true
+    canvas.style.cursor = 'default'
+    device.releaseAll()
+    sync()
+    view.fly(Number(close),() => {
+      pose = close ? 'close' : 'table'
+      back.hidden = !close
+      approach.hidden = close
+      guide.hidden = false
+      sync()
+    })
+  }
+  function zoomIn() {
+    if (pose==='table' && !dialog.open) fly(true)
+  }
+  function zoomOut() {
+    if (enabled()) fly(false)
+  }
+  approach.onclick = zoomIn
+  back.onclick = zoomOut
+  $('#help').onclick = () => {
+    dialog.showModal()
+    view.pauseOrbit(true)
+    device.releaseAll()
+    sync()
+  }
+  dialog.onclose = () => {
+    view.pauseOrbit(false)
+    $('#help').blur()
+    sync()
+  }
+  dialog.onclick = event => {
+    if (event.target !== dialog) return
+    const box = dialog.getBoundingClientRect()
+    if (event.clientX<box.left || event.clientX>box.right ||
+        event.clientY<box.top || event.clientY>box.bottom) dialog.close()
+  }
+
+  function clockTick() {
+    if (document.hidden) return
+    const wasRinging = !!watch.ringingUntil
+    const ringing = watch.check()
+    if (ringing && !wasRinging) device.releaseAll()
+    if (watch.screen || ringing || wasRinging) sync()
+    if (ringing) play('alarm')
+  }
+  document.addEventListener('visibilitychange',() => {
+    if (document.hidden) {
+      device.releaseAll()
+      piezo.silence()
+    } else {
+      clockTick()
+      view.invalidate()
+    }
+    sync()
+  })
+  setInterval(clockTick,1000)
+  clockTick()
+  soundIcon()
+  sync()
+  loading.hidden = true
+  $('nav').hidden = guide.hidden = false
+}
+
+main().catch(error => {
+  console.error(error)
+  loading.textContent = 'Не удалось открыть игру. Проверьте поддержку WebGL 2 и обновите страницу.'
+})
