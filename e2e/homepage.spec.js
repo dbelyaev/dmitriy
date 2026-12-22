@@ -57,6 +57,37 @@ test.describe('Touch-enabled browser', () => {
     await expect(button(page,'Игра А')).toBeVisible()
   })
 
+  for (const lifted of ['first','second']) {
+    test(`Pinch zoom switches to rotation after lifting the ${lifted} finger`, async ({page,browserName}) => {
+      test.skip(browserName!=='chromium','Simultaneous contacts use the Chrome DevTools Protocol')
+      await page.setViewportSize({width:900,height:600})
+      await page.goto('/')
+      await button(page,'Осмотреть приставку').tap()
+      await expect(page.locator('#inspect-hint')).toBeVisible()
+
+      const session = await page.context().newCDPSession(page)
+      const touch = (type,...touchPoints) => session.send('Input.dispatchTouchEvent',{type,touchPoints})
+      const left = {id:1,x:300,y:300}
+      const right = {id:2,x:600,y:300}
+      // At this size the case covers the left margin only when zoomed in.
+      const margin = () => page.screenshot({clip:{x:60,y:290,width:20,height:20}})
+      const background = await margin()
+      const showsBackground = async () => (await margin()).equals(background)
+      await touch('touchStart',{...left,x:350},{...right,x:550})
+      await touch('touchMove',left,right)
+      await expect.poll(showsBackground).toBe(false)
+
+      // Keep the other contact down and drag it outwards by a quarter turn.
+      // A stuck pinch would zoom in further instead of exposing the background.
+      const [up,held,dx] = lifted==='first' ? [left,right,195] : [right,left,-195]
+      await touch('touchEnd',up)
+      expect(await showsBackground()).toBe(false)
+      await touch('touchMove',{...held,x:held.x+dx})
+      await expect.poll(showsBackground).toBe(true)
+      await touch('touchEnd')
+    })
+  }
+
   test('Toggling inspection resumes the race and restores the game Back button', async ({page}) => {
     await page.clock.install()
     await page.goto('/')

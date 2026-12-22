@@ -85,6 +85,19 @@ export async function createScene(canvas) {
     dirty = true
     schedule()
   }
+  function updateFlight(now) {
+    const {from,fromLift,target,start,duration,done} = flight
+    const t = reduced.matches ? 1 : THREE.MathUtils.clamp((now-start)/duration,0,1)
+    const progress = t*t*t*(10+t*(6*t-15))
+    focus = THREE.MathUtils.lerp(from,target==='table' ? 0 : 1,progress)
+    lift = THREE.MathUtils.lerp(fromLift,target==='inspect' ? 1 : 0,progress)
+    if (fromLift || lift) renderer.shadowMap.needsUpdate = true
+    if (t<1) return
+    flight = null
+    if (target==='close' || reduced.matches) orbit.reset()
+    if (target==='table' && !reduced.matches) orbit.release(now)
+    done()
+  }
   function draw(now) {
     request = 0
     // Limit just the resting motion to ~30 fps. Flight, spring, and input
@@ -97,18 +110,7 @@ export async function createScene(canvas) {
     const dt = Math.min(.05,(now-lastDraw)/1000)
     lastDraw = now
     if (flight) {
-      const {from,fromLift,target,start,duration,done} = flight
-      const t = reduced.matches ? 1 : THREE.MathUtils.clamp((now-start)/duration,0,1)
-      const progress = t*t*t*(10+t*(6*t-15))
-      focus = THREE.MathUtils.lerp(from,target==='table' ? 0 : 1,progress)
-      lift = THREE.MathUtils.lerp(fromLift,target==='inspect' ? 1 : 0,progress)
-      if (fromLift || lift) renderer.shadowMap.needsUpdate = true
-      if (t===1) {
-        flight = null
-        if (target==='close' || reduced.matches) orbit.reset()
-        if (target==='table' && !reduced.matches) orbit.release(now)
-        done()
-      }
+      updateFlight(now)
     } else if (atTable()) {
       orbit.update(now,reduced.matches)
     } else if (scale!==targetScale) {

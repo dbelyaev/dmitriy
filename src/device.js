@@ -148,7 +148,9 @@ export function connectDevice(view,canvas,{enabled,inspecting,select,button,back
   canvas.addEventListener('wheel', e => {
     if (!inspecting()) return
     e.preventDefault()
-    const unit = e.deltaMode===1 ? 16 : e.deltaMode===2 ? canvas.clientHeight : 1
+    let unit = 1
+    if (e.deltaMode===WheelEvent.DOM_DELTA_LINE) unit = 16
+    else if (e.deltaMode===WheelEvent.DOM_DELTA_PAGE) unit = canvas.clientHeight
     view.magnify(Math.exp(-e.deltaY*unit*.0018))
   },{passive:false})
   canvas.addEventListener('pointermove', e => {

@@ -175,7 +175,8 @@ async function main() {
       // With reduced motion the browser can still be focused on the hidden key.
       const active = document.activeElement
       if (transferFocus && (active===document.body || active?.closest('[hidden]'))) {
-        const next = leaving ? inspect : pose==='close' ? keypad.querySelector('button') : approach
+        const viewButton = pose==='close' ? keypad.querySelector('button') : approach
+        const next = leaving ? inspect : viewButton
         next.focus({preventScroll:true})
       }
     })
