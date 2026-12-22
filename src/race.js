@@ -15,15 +15,16 @@ export function tickLength(speed, total) {
 }
 
 export class Race {
+  mode = null
+  speed = 1
+  rows = new Array(depth)
+  phase = 'off'
+  holding = false
+
   constructor({random = Math.random, best = {a: 0, b: 0}, record = () => {}} = {}) {
     this.random = random
     this.record = record
     this.best = best
-    this.mode = null
-    this.speed = 1
-    this.rows = Array(depth).fill(0)
-    this.phase = 'off'
-    this.holding = false
     this.reset()
   }
 
@@ -128,11 +129,13 @@ export class Race {
         this.enterGrid(600)
         return
       case 'racing':
-        break
+        return this.advanceRoad()
       default:
         return
     }
+  }
 
+  advanceRoad() {
     const bottom = this.rows[depth - 1]
     if (bottom & (1 << this.lane)) {
       this.lives--

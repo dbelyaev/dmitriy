@@ -16,14 +16,15 @@ function localMinutes(now) {
 }
 
 export class Watch {
+  screen=null
+  ringingUntil=0
+
   constructor(offset,alarm,save) {
     this.offset=offset
     this.alarm=alarm
     this.save=save
-    this.screen=null
     // Reloading during the alarm minute must not trigger it again.
     this.lastMinute=Math.floor(nowMs()/60000)
-    this.ringingUntil=0
   }
 
   minutes(now=nowMs()) {
@@ -58,18 +59,20 @@ export class Watch {
     } else if (this.editing) {
       if (id==='left') this.draft=(this.draft+60)%day
       if (id==='right') this.draft=Math.floor(this.draft/60)*60+(this.draft+1)%60
-      if (id==='start') {
-        if (this.screen==='alarm') {
-          this.alarm=this.draft
-          this.save('alarm',this.alarm)
-        } else if (this.draft!==this.initialDraft) {
-          // Opening settings across a minute boundary must not set an offset.
-          this.offset=this.draft-localMinutes(now)
-          this.save('offset',this.offset)
-        }
-        this.screen='time'
-      }
+      if (id==='start') this.saveDraft(now)
     }
+  }
+
+  saveDraft(now) {
+    if (this.screen==='alarm') {
+      this.alarm=this.draft
+      this.save('alarm',this.alarm)
+    } else if (this.draft!==this.initialDraft) {
+      // Opening settings across a minute boundary must not set an offset.
+      this.offset=this.draft-localMinutes(now)
+      this.save('offset',this.offset)
+    }
+    this.screen='time'
   }
 
   readout(now=nowMs()) {

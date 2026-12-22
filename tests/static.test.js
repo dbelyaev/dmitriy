@@ -27,3 +27,18 @@ test('The page can load its local ES modules without npm dependencies', async ()
   assert.equal(typeof createScene, 'function')
   assert.equal(typeof connectDevice, 'function')
 })
+
+test('Every physical key has a labelled HTML button in the close view', async () => {
+  const model = await readFile(new URL('assets/avtoslalom.glb',root))
+  const jsonLength = model.readUInt32LE(12)
+  const {nodes} = JSON.parse(model.toString('utf8',20,20+jsonLength))
+  const controls = nodes.map(node=>node.extras?.control?.id).filter(Boolean)
+  const html = await readFile(new URL('index.html',root),'utf8')
+  const keypad = html.split('id="keypad"')[1].split('id="guide"')[0]
+  const buttons = [...keypad.matchAll(/<button\b[^>]*data-key="([^"]+)"[^>]*>/g)]
+  assert.deepEqual(buttons.map(match=>match[1]).sort(),controls.sort())
+  for (const [tag] of buttons) {
+    assert.match(tag,/aria-label="[^"]+"/)
+    assert.doesNotMatch(tag,/\bdisabled\b|tabindex="-1"/)
+  }
+})

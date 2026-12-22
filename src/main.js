@@ -41,6 +41,8 @@ async function main() {
   const back = $('#back')
   const status = $('#status')
   const steering = $('#steering')
+  const keypad = $('#keypad')
+  const adjust = $('#adjust')
   const sound = $('#sound')
   const race = new Race({
     best: { a:read('best.a',0), b:read('best.b',0) },
@@ -65,6 +67,7 @@ async function main() {
   }
   document.addEventListener('pointerdown',unlock,true)
   document.addEventListener('keydown',unlock,true)
+  document.addEventListener('click',unlock,true)
   sound.onclick = () => {
     muted = !muted
     if (muted) piezo.silence()
@@ -84,7 +87,7 @@ async function main() {
     if (race.holding) return 'Рекорд игры '+(race.mode==='a'?'А':'Б')+' · '+race.best[race.mode]
     switch (race.phase) {
       case 'off': return 'Выберите «Игру А» или «Игру Б»'
-      case 'ready': return 'Выберите скорость и нажмите «Запуск»'
+      case 'ready': return 'Игра '+(race.mode==='a'?'А':'Б')+' · скорость '+race.speed+' · Нажмите «Запуск»'
       case 'grid': return 'На старт!'
       case 'starting': return 'Внимание!'
       case 'crash': return 'Столкновение'
@@ -118,6 +121,8 @@ async function main() {
     }
     device.show(clock ? clock.segments : raceFrame(race))
     const message = hint(clock)
+    keypad.hidden = pose!=='close'
+    adjust.hidden = !watch.editing || !!watch.ringingUntil
     steering.hidden = pose!=='close' || message!==''
     status.hidden = pose!=='close' || message===''
     if (status.textContent !== message) status.textContent = message
@@ -140,6 +145,7 @@ async function main() {
   }
 
   function fly(close) {
+    const transferFocus = document.activeElement?.matches('button:focus-visible')
     pose = 'moving'
     back.hidden = guide.hidden = true
     canvas.style.cursor = 'default'
@@ -151,6 +157,10 @@ async function main() {
       approach.hidden = close
       guide.hidden = false
       sync()
+      if (transferFocus && document.activeElement===document.body) {
+        const next = close ? keypad.querySelector('button') : approach
+        next.focus({preventScroll:true})
+      }
     })
   }
   function zoomIn() {
@@ -205,7 +215,9 @@ async function main() {
   $('nav').hidden = guide.hidden = false
 }
 
-main().catch(error => {
+try {
+  await main()
+} catch (error) {
   console.error(error)
   loading.textContent = 'Не удалось открыть игру. Проверьте поддержку WebGL 2 и обновите страницу.'
-})
+}

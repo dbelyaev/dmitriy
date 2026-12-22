@@ -215,7 +215,7 @@ export function createDisplay() {
   function draw(ids) {
     const next=new Set(ids)
     for(const id of next) if(!switches.has(id)) throw new RangeError('Unknown LCD segment '+id)
-    if(frame && next.size===frame.size && [...next].every(id=>frame.has(id))) return false
+    if(next.size===frame?.size && [...next].every(id=>frame.has(id))) return false
     c.drawImage(base.canvas,0,0)
     c.save()
     project(c)

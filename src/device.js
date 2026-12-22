@@ -48,24 +48,42 @@ export function connectDevice(view,canvas,{enabled,select,button,back}) {
   function releaseAll() {
     if (gesture) finishOrbit(gesture.id,true)
     owners.clear()
-    for (const id of [...held]) update(id,true)
+    for (const id of held) update(id,true)
   }
 
-  // In the overhead pose, extend the projected key tops with a touch
-  // margin. Choose the nearest centre where two of the margins overlap.
+  // The close view is stationary. Project each physical key once when the
+  // overlay appears or resizes. The canvas uses the same centres for near misses.
+  const keypad = document.querySelector('#keypad')
   const point = new THREE.Vector3()
+  function positionKeys() {
+    if (keypad.hidden) return
+    const {width,height} = canvas.getBoundingClientRect()
+    const scale = height/(view.camera.top-view.camera.bottom)
+    for (const target of keypad.querySelectorAll('[data-key]')) {
+      const id = target.dataset.key
+      const key = controls.get(id)
+      key.mesh.getWorldPosition(point).project(view.camera)
+      key.x = (1+point.x)*width/2
+      key.y = (1-point.y)*height/2
+      const pin = id==='alarm' || id==='clock'
+      key.radius = (pin ? .0022 : .00425)*scale
+      // Leave space between the closely spaced mode keys and clock pins.
+      const diameter = Math.max(24,Math.min(2*key.radius,.0074*scale))
+      target.style.left = key.x+'px'
+      target.style.top = key.y+'px'
+      target.style.width = diameter+'px'
+      target.style.height = diameter+'px'
+    }
+  }
+  new ResizeObserver(positionKeys).observe(keypad)
+
   function pick(event) {
     const rect = canvas.getBoundingClientRect()
-    const pixelsPerMetre = rect.height/(view.camera.top-view.camera.bottom)
     const minimum = event.pointerType==='touch' ? 23 : 10
     let closest, distance = Infinity
-    for (const [id,{mesh}] of controls) {
-      mesh.getWorldPosition(point).project(view.camera)
-      const dx = event.clientX - rect.left - (1+point.x)*rect.width/2
-      const dy = event.clientY - rect.top - (1-point.y)*rect.height/2
-      const radius = id==='alarm' || id==='clock' ? .0022 : .00425
-      const d = Math.hypot(dx,dy)
-      if (d<distance && d<=Math.max(minimum,radius*pixelsPerMetre)) {
+    for (const [id,key] of controls) {
+      const d = Math.hypot(event.clientX-rect.left-key.x,event.clientY-rect.top-key.y)
+      if (d<distance && d<=Math.max(minimum,key.radius)) {
         closest = id
         distance = d
       }
@@ -125,15 +143,17 @@ export function connectDevice(view,canvas,{enabled,select,button,back}) {
     canvas.setPointerCapture(e.pointerId)
     press(e.pointerId,id)
   })
-  // Extra thumb targets share the physical keys' press state.
-  for (const target of document.querySelectorAll('[data-steer]')) {
-    const id = target.dataset.steer
+  // Native buttons, thumb targets and the model share the same press state.
+  for (const target of document.querySelectorAll('[data-key]')) {
+    const id = target.dataset.key
     target.addEventListener('pointerdown', e => {
       if (e.button!==0 || !enabled()) return
       e.preventDefault()
+      document.activeElement?.blur()
       target.setPointerCapture(e.pointerId)
       press(e.pointerId,id)
     })
+    // Assistive technology can activate a button without a pointer sequence.
     target.addEventListener('click', e => {
       if (e.detail!==0 || !enabled()) return
       press(target,id)
@@ -155,8 +175,9 @@ export function connectDevice(view,canvas,{enabled,select,button,back}) {
   window.addEventListener('keydown', e=>{
     if (e.metaKey || e.ctrlKey || e.altKey || document.querySelector('dialog[open]')) return
     if (e.code==='Escape') return back()
-    if (e.target.closest('button') && ['Space','Enter'].includes(e.code)) return
-    const id=keys[e.code]
+    const focused = e.target.closest('button')
+    const activate = focused && (e.code==='Space' || e.code==='Enter')
+    const id = activate ? focused.dataset.key : keys[e.code]
     if (!id) return
     e.preventDefault()
     if (e.repeat) return
