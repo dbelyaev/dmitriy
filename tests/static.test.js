@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
+import { modelKeys } from './model-keys.js'
 
 const root = new URL('../', import.meta.url)
 
@@ -29,10 +30,7 @@ test('The page can load its local ES modules without npm dependencies', async ()
 })
 
 test('Every physical key has a labelled HTML button in the close view', async () => {
-  const model = await readFile(new URL('assets/avtoslalom.glb',root))
-  const jsonLength = model.readUInt32LE(12)
-  const {nodes} = JSON.parse(model.toString('utf8',20,20+jsonLength))
-  const controls = nodes.map(node=>node.extras?.control?.id).filter(Boolean)
+  const controls = modelKeys.map(key=>key.id)
   const html = await readFile(new URL('index.html',root),'utf8')
   const keypad = html.split('id="keypad"')[1].split('id="guide"')[0]
   const buttons = [...keypad.matchAll(/<button\b[^>]*data-key="([^"]+)"[^>]*>/g)]

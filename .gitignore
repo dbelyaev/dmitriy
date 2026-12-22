@@ -46,3 +46,7 @@ Thumbs.db
 # Local dependencies and optional static build
 node_modules/
 dist/
+
+# Playwright
+test-results/
+playwright-report/

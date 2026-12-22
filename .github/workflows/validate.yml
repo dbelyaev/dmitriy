@@ -31,8 +31,12 @@ jobs:
           git lfs fsck
           npm test
 
-      - name: Verify the static build and bundled Three.js
+      - name: Install Chromium for browser tests
         run: |
           npm ci --ignore-scripts
-          npm run build
+          npx playwright install --with-deps --only-shell chromium
+
+      - name: Build and smoke-test the static site
+        run: |
+          npm run test:browser
           git diff --exit-code -- vendor/three.min.js
