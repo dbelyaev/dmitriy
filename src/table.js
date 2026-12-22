@@ -1,4 +1,4 @@
-import * as THREE from '../vendor/three.min.js'
+import * as THREE from '../vendor/three.min.js?v=3'
 
 // One continuous plane in the model's XY coordinates. All camera poses
 // look down, so even a very wide window never sees the edge of the desk.

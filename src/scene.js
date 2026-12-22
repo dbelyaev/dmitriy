@@ -1,5 +1,5 @@
-import * as THREE from '../vendor/three.min.js'
-import { createTable } from './table.js?v=2'
+import * as THREE from '../vendor/three.min.js?v=3'
+import { createTable } from './table.js?v=3'
 import { TableOrbit } from './orbit.js'
 
 function studio(renderer) {
@@ -40,7 +40,11 @@ export async function createScene(canvas) {
   renderer.shadowMap.type = THREE.PCFShadowMap
   renderer.shadowMap.autoUpdate = false
   const scene = new THREE.Scene()
-  const camera = new THREE.OrthographicCamera(-1,1,1,-1,.005,2)
+  const parallelCamera = new THREE.OrthographicCamera(-1,1,1,-1,.005,2)
+  const inspectionCamera = new THREE.PerspectiveCamera()
+  let camera = parallelCamera
+  const foreshortening = new THREE.Matrix4()
+  const fit = new THREE.Matrix4()
   const device = new URL('../assets/avtoslalom.glb', import.meta.url).href
   const [table, asset] = await Promise.all([
     createTable(), new THREE.GLTFLoader().loadAsync(device)
@@ -122,14 +126,16 @@ export async function createScene(canvas) {
     if (flight || scale!==targetScale || (atTable() && !orbit.held && !reduced.matches)) schedule()
   }
   function pose() {
-    // Parallel projection throughout the flight. At the end the optical
-    // axis is perpendicular to the LCD and rows align with the viewport.
     // Straighten large turns before zooming in, so a sideways case still
     // fits the viewport if the user clicks during a spring return.
     const zoom = THREE.MathUtils.lerp(focus,focus*focus,Math.min(1,Math.abs(orbit.yaw)))
     const yaw = .403*(1-focus) + orbit.yaw*(1-focus)**3
     const tilt = (.696 + orbit.tilt) * (1-zoom)
-    const distance = .31 - .13*zoom
+    // Keep the desk and LCD orthographic. Once the desk fades, ease in
+    // perspective from a distant viewpoint to a handheld distance of 38 cm.
+    const turnProgress = THREE.MathUtils.smoothstep(lift,.4,1)
+    camera = turnProgress ? inspectionCamera : parallelCamera
+    const distance = turnProgress ? .38/Math.max(.01,turnProgress) : .31 - .13*zoom
     const x = Math.sin(yaw), y = -Math.cos(yaw)
     camera.position.set(x*Math.sin(tilt),y*Math.sin(tilt),Math.cos(tilt))
       .multiplyScalar(distance).add(model.position)
@@ -142,19 +148,28 @@ export async function createScene(canvas) {
     // The desk must be gone before a tilted case can intersect its plane.
     table.visible = lift < .4
     table.material.uniforms.opacity.value = 1-THREE.MathUtils.smoothstep(lift,0,.4)
-    model.quaternion.identity().slerp(rotation,THREE.MathUtils.smoothstep(lift,.4,1))
+    model.quaternion.identity().slerp(rotation,turnProgress)
     let height = THREE.MathUtils.lerp(overview,close,zoom)
     if (lift) {
-      // Allow room for the hint even when the long edge turns vertical.
-      // Apply the user's zoom after fitting the rotated case.
-      model.updateMatrix()
-      rotatedBounds.copy(bounds).applyMatrix4(model.matrix)
-      const span = rotatedBounds.max.y-rotatedBounds.min.y
+      // Project the corners onto the pivot plane by dividing by 1 - z/d.
+      foreshortening.elements[11] = turnProgress ? -1/distance : 0
+      fit.makeRotationFromQuaternion(model.quaternion).premultiply(foreshortening)
+      rotatedBounds.copy(bounds).applyMatrix4(fit)
+      // Fit the taller half above the hint before applying the user's zoom.
+      const span = 2*Math.max(rotatedBounds.max.y,-rotatedBounds.min.y)
       const inspection = Math.max(.11,.144/aspect,span/.78)/scale
       height += (inspection-close)*lift
     }
     const half = height/2
-    Object.assign(camera,{top:half,bottom:-half,left:-half*aspect,right:half*aspect})
+    if (turnProgress) {
+      // Match the framing at the pivot. Zoom changes only the field of view.
+      camera.fov = THREE.MathUtils.radToDeg(2*Math.atan(half/distance))
+      camera.aspect = aspect
+      camera.near = distance-.1
+      camera.far = distance+.1
+    } else {
+      Object.assign(camera,{top:half,bottom:-half,left:-half*aspect,right:half*aspect})
+    }
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
   }
@@ -205,5 +220,8 @@ export async function createScene(canvas) {
     invalidate()
   }
   reduced.addEventListener('change',() => invalidate())
-  return {model,camera,invalidate,hitsModel,fly,orbit,atTable,pauseOrbit,rotate,magnify}
+  return {
+    model, get camera() { return camera },
+    invalidate, hitsModel, fly, orbit, atTable, pauseOrbit, rotate, magnify
+  }
 }

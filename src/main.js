@@ -1,5 +1,5 @@
-import { createScene } from './scene.js?v=2'
-import { connectDevice } from './device.js?v=2'
+import { createScene } from './scene.js?v=3'
+import { connectDevice } from './device.js?v=3'
 import { createPiezo } from './audio.js'
 import { Race } from './race.js'
 import { Watch } from './clock.js'
