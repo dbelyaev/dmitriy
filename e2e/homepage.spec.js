@@ -1,0 +1,86 @@
+import { test, expect } from '@playwright/test'
+import { modelKeys } from '../tests/model-keys.js'
+
+const button = (page, name) => page.getByRole('button', {name, exact:true})
+
+test.afterEach(async ({page}) => {
+  expect(await page.pageErrors()).toEqual([])
+  const errors = (await page.consoleMessages()).filter(message=>message.type()==='error')
+  expect(errors.map(message=>message.text())).toEqual([])
+})
+
+test('WebGL draws the tabletop and the device opens when clicked', async ({page}) => {
+  await page.goto('/')
+  const approach = button(page,'Нажмите на игру')
+  await expect(approach).toBeVisible()
+  const canvas = page.locator('canvas')
+  await expect.poll(() => canvas.evaluate(element => {
+    const gl = element.getContext('webgl2')
+    return !!gl && !gl.isContextLost() && !!gl.getParameter(gl.CURRENT_PROGRAM)
+  })).toBe(true)
+
+  // Click the model itself to exercise raycasting, then return to the desk.
+  await canvas.click()
+  await expect(button(page,'Игра А')).toBeVisible()
+  await button(page,'Назад').click()
+  await expect(approach).toBeVisible()
+})
+
+test.describe('Touch-enabled browser', () => {
+  test.use({hasTouch:true, reducedMotion:'reduce'})
+
+  test('Mouse, touch and keyboard can start a race and steer past a barrier', async ({page}) => {
+    // Keep normal randomness during WebGL setup. In game A a roll of 0.9
+    // blocks both outside lanes, so only one move from the right scores.
+    await page.addInitScript(() => {
+      const random = Math.random
+      Math.random = () => window.waveRoll ?? random()
+    })
+    await page.goto('/')
+    await button(page,'Нажмите на игру').click()
+    await button(page,'Игра А').click()
+    await button(page,'Скорость').tap()
+    const status = page.locator('#status')
+    await expect(status).toContainText('Игра А · скорость 2')
+
+    await page.evaluate(() => { window.waveRoll = 0.9 })
+    await page.keyboard.down('Space')
+    await expect(status).toContainText('Рекорд игры А')
+    await page.keyboard.up('Space')
+    await expect(status).toHaveText('На старт!')
+    await page.getByRole('button',{name:/Влево/}).tap()
+    await expect.poll(() => page.evaluate(() => Number(localStorage.getItem('im23.best.a'))))
+      .toBeGreaterThan(0)
+  })
+
+  test('Keys stay aligned and keyboard focus follows the camera across layouts', async ({page}) => {
+    await page.goto('/')
+    const approach = button(page,'Нажмите на игру')
+    await expect(approach).toBeVisible()
+    await approach.press('Enter')
+    await expect(button(page,'Игра А')).toBeFocused()
+    await page.keyboard.press('Tab')
+    await expect(button(page,'Игра Б')).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect(page.locator('#status')).toContainText('Игра Б')
+    await page.keyboard.press('c') // Clock editing exposes the two adjustment keys.
+    await expect(button(page,'Добавить минуту')).toBeVisible()
+
+    for (const [width,height] of [[1280,800],[390,844],[844,390]]) {
+      await page.setViewportSize({width,height})
+      // The overhead view fits 119 × 86 mm. Hit-test each GLB pivot against
+      // the actual page, including anything that could cover a button.
+      await expect.poll(() => page.evaluate(keys => {
+        const scale = Math.min(innerWidth/0.119,innerHeight/0.086)
+        return keys.filter(({id,x,y}) => {
+          const hit = document.elementFromPoint(innerWidth/2+x*scale,innerHeight/2-y*scale)
+          return hit?.dataset.key !== id
+        }).map(key=>key.id)
+      }, modelKeys), {message:'Misaligned keys at '+width+'×'+height}).toEqual([])
+      await expect(page.locator('#status')).toBeInViewport({ratio:1})
+      await expect(button(page,'Назад')).toBeInViewport({ratio:1})
+    }
+    await page.keyboard.press('Escape')
+    await expect(approach).toBeFocused()
+  })
+})

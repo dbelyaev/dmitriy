@@ -1,35 +1,89 @@
-<!DOCTYPE html>
-<html lang="en">
-
+<!doctype html>
+<html lang="ru">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self';">
-    <meta name="color-scheme" content="dark">
-    <meta name="theme-color" content="#000000">
-    <meta name="description" content="Personal website showing some random stuff.">
-
-    <title>dmitriy.io</title>
-
-    <link rel="icon" href="favicon.svg" type="image/svg+xml">
-    <link rel="stylesheet" href="style.css">
-    <link rel="preload" href="quotes.json" as="fetch" crossorigin="anonymous">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob:; connect-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="Personal webpage">
+  <meta name="theme-color" content="#33180d">
+  <title>dmitriy.io</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+  <link rel="modulepreload" href="vendor/three.min.js">
+  <script type="module" src="src/main.js"></script>
 </head>
-
 <body>
-    <noscript>
-        <div class="noscript-fallback">
-            <div class="noscript-fallback__title">⚠️ JavaScript Required</div>
-            <div>Please enable JavaScript to view this page.</div>
-        </div>
-    </noscript>
-    <main class="quote" aria-live="polite" aria-atomic="true">
-        <figure class="quote__figure" hidden>
-            <blockquote class="quote__text"></blockquote>
-            <figcaption class="quote__author"></figcaption>
-        </figure>
-    </main>
-    <script src="sketch.js" defer></script>
+  <main>
+    <h1 class="sr-only">Электроника ИМ-23 «Автослалом»</h1>
+    <canvas aria-label="Автослалом. Потяните, чтобы повернуть камеру. Нажмите на корпус или Enter, чтобы приблизить игру."></canvas>
+    <output id="loading">Загрузка…</output>
+    <button id="back" aria-label="Назад" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>
+      <span>Назад</span>
+    </button>
+    <nav hidden aria-label="Настройки игры">
+      <button id="sound" aria-label="Выключить звук" title="Выключить звук">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3 9h4l5-4v14l-5-4H3Z"/>
+          <path class="waves" d="M16 8.5a5 5 0 0 1 0 7M19 5.5a9 9 0 0 1 0 13"/>
+          <path class="silent" d="m16 10 5 5m0-5-5 5"/>
+        </svg>
+      </button>
+      <button id="help" aria-label="Инструкция" title="Инструкция">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.7 8a4.3 4.3 0 1 1 7.4 3c-1.4 1.5-3.1 1.8-3.1 4M12 19.3v.3"/></svg>
+      </button>
+    </nav>
+    <div id="keypad" role="group" aria-label="Кнопки на корпусе" hidden>
+      <button data-key="game_a" aria-label="Игра А" aria-keyshortcuts="A"></button>
+      <button data-key="game_b" aria-label="Игра Б" aria-keyshortcuts="B"></button>
+      <button data-key="speed" aria-label="Скорость" aria-keyshortcuts="S"></button>
+      <button data-key="start" aria-label="Запуск" aria-keyshortcuts="Space Enter"></button>
+      <button data-key="time" aria-label="Время" aria-keyshortcuts="T"></button>
+      <button data-key="clock" aria-label="Настроить часы" aria-keyshortcuts="C"></button>
+      <button data-key="alarm" aria-label="Настроить будильник" aria-keyshortcuts="H"></button>
+      <div id="adjust" hidden>
+        <button data-key="left" aria-label="Добавить час" aria-keyshortcuts="ArrowLeft"></button>
+        <button data-key="right" aria-label="Добавить минуту" aria-keyshortcuts="ArrowRight"></button>
+      </div>
+    </div>
+    <div id="guide" hidden>
+      <button id="approach">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3.5 20 13l-7 1.1L9.8 21Z"/></svg>
+        Нажмите на игру
+      </button>
+      <output id="status" aria-live="polite" aria-atomic="true" hidden></output>
+      <div id="steering" hidden>
+        <button data-key="left">← &nbsp; Влево</button>
+        <button data-key="right">Вправо &nbsp; →</button>
+      </div>
+    </div>
+    <noscript>Для игры включите JavaScript.</noscript>
+  </main>
+  <dialog aria-labelledby="title">
+    <form method="dialog"><button aria-label="Закрыть инструкцию" autofocus>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+    </button></form>
+    <h2 id="title">Автослалом</h2>
+    <p>Потяните мышью или пальцем, чтобы осмотреть игру. Нажмите на корпус, чтобы приблизиться.</p>
+    <p>Выбирайте кнопки на корпусе мышью, касанием или клавишей Tab. Нажмите Enter или пробел, чтобы активировать выбранную кнопку. За каждый пройденный ряд вы получаете очко. У вас три попытки.</p>
+    <dl>
+      <dt><kbd>A</kbd> <kbd>B</kbd></dt>
+      <dd>В игре А для объезда хватит одного нажатия. В игре Б иногда нужны два подряд.</dd>
+      <dt><kbd>S</kbd></dt>
+      <dd>«Скорость» меняет начальный темп от 1 до 16.</dd>
+      <dt><kbd>Пробел</kbd></dt>
+      <dd>Удерживайте «Запуск», чтобы увидеть рекорд. Отпустите для старта.</dd>
+      <dt><kbd>←</kbd> <kbd>→</kbd></dt>
+      <dd>Кнопки на корпусе и стрелки под ним перестраивают болид на одну полосу.</dd>
+      <dt><kbd>T</kbd></dt>
+      <dd>«Время» показывает местное время устройства с учётом ручной настройки. Нажмите ещё раз, чтобы вернуться.</dd>
+      <dt><kbd>H</kbd> <kbd>C</kbd></dt>
+      <dd>Маленькие кнопки под колокольчиком и циферблатом настраивают будильник и часы. Левая стрелка меняет часы, правая — минуты. «Запуск» сохраняет. Повторное нажатие под колокольчиком отключает будильник.</dd>
+      <dt><kbd>Esc</kbd></dt>
+      <dd>Отдалите камеру. Заезд продолжится, когда вы вернётесь к игре.</dd>
+    </dl>
+    <p class="prizes">На 200, 500, 1000, 1200, 1500, 2200 и 2500 очках восстанавливаются все попытки. После 2999 начинается новый круг.</p>
+  </dialog>
 </body>
-
 </html>
