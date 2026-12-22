@@ -1,5 +1,5 @@
-import { createScene } from './scene.js'
-import { connectDevice } from './device.js'
+import { createScene } from './scene.js?v=2'
+import { connectDevice } from './device.js?v=2'
 import { createPiezo } from './audio.js'
 import { Race } from './race.js'
 import { Watch } from './clock.js'
@@ -38,6 +38,9 @@ async function main() {
   const dialog = $('dialog')
   const guide = $('#guide')
   const approach = $('#approach')
+  const inspect = $('#inspect')
+  const inspectHint = $('#inspect-hint')
+  const canvasLabel = canvas.getAttribute('aria-label')
   const back = $('#back')
   const status = $('#status')
   const steering = $('#steering')
@@ -51,8 +54,10 @@ async function main() {
   const watch = new Watch(read('offset',0,-1439,1439), read('alarm',-1,-1,1439), save)
   let muted = !!read('muted',0,0,1)
   let pose = 'table'
+  let returnTo = null
   const enabled = () => pose==='close' && !document.hidden && !dialog.open
-  const device = connectDevice(view,canvas,{ enabled, select:zoomIn, button, back:zoomOut })
+  const inspecting = () => pose==='inspect' && !document.hidden && !dialog.open
+  const device = connectDevice(view,canvas,{ enabled, inspecting, select:zoomIn, button, back:zoomOut })
 
   function play(tone) {
     if (!muted) piezo.play(tone)
@@ -144,32 +149,48 @@ async function main() {
     sync()
   }
 
-  function fly(close) {
+  function fly(target) {
     const transferFocus = document.activeElement?.matches('button:focus-visible')
+    const entering = target==='inspect'
+    const leaving = returnTo!==null
+    returnTo = entering ? pose : null
     pose = 'moving'
     back.hidden = guide.hidden = true
-    canvas.style.cursor = 'default'
+    inspect.setAttribute('aria-pressed',String(entering))
+    inspect.title = entering ? 'Завершить осмотр' : 'Осмотреть приставку'
     device.releaseAll()
+    canvas.style.cursor = 'default'
     sync()
-    view.fly(Number(close),() => {
-      pose = close ? 'close' : 'table'
-      back.hidden = !close
-      approach.hidden = close
+    view.fly(target,() => {
+      pose = target
+      back.hidden = pose!=='close'
+      approach.hidden = pose!=='table'
+      inspectHint.hidden = !entering
+      canvas.style.cursor = pose==='close' ? 'default' : 'grab'
+      canvas.setAttribute('aria-label',entering
+        ? 'Осмотр приставки. Стрелки поворачивают, плюс и минус меняют масштаб. Esc для выхода.'
+        : canvasLabel)
       guide.hidden = false
       sync()
       // With reduced motion the browser can still be focused on the hidden key.
       const active = document.activeElement
       if (transferFocus && (active===document.body || active?.closest('[hidden]'))) {
-        const next = close ? keypad.querySelector('button') : approach
+        const viewButton = pose==='close' ? keypad.querySelector('button') : approach
+        const next = leaving ? inspect : viewButton
         next.focus({preventScroll:true})
       }
     })
   }
   function zoomIn() {
-    if (pose==='table' && !dialog.open) fly(true)
+    if (pose==='table' && !dialog.open) fly('close')
   }
   function zoomOut() {
-    if (enabled()) fly(false)
+    if (returnTo) fly(returnTo)
+    else if (enabled()) fly('table')
+  }
+  inspect.onclick = () => {
+    if (returnTo) zoomOut()
+    else if (pose!=='moving') fly('inspect')
   }
   approach.onclick = zoomIn
   back.onclick = zoomOut

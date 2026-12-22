@@ -29,6 +29,96 @@ test('WebGL draws the tabletop and the device opens when clicked', async ({page}
 test.describe('Touch-enabled browser', () => {
   test.use({hasTouch:true, reducedMotion:'reduce'})
 
+  test('Inspection turns and zooms the device, then Escape restores the desk', async ({page}) => {
+    await page.setViewportSize({width:900,height:600})
+    await page.goto('/')
+    const inspect = button(page,'Осмотреть приставку')
+    await inspect.click()
+    await expect(page.locator('#inspect-hint')).toBeVisible()
+    await expect(button(page,'Назад')).toBeHidden()
+    await expect(button(page,'Нажмите на игру')).toBeHidden()
+
+    // Sample only the stationary model, excluding the controls and hints.
+    const centre = () => page.screenshot({clip:{x:300,y:200,width:300,height:200}})
+    const front = await centre()
+    await page.mouse.move(250,300)
+    await page.mouse.down()
+    await page.mouse.move(640,300) // Half a turn at this viewport size.
+    await page.mouse.up()
+    await expect.poll(async () => (await centre()).equals(front)).toBe(false)
+    const rear = await centre()
+    await page.mouse.wheel(0,-200)
+    await expect.poll(async () => (await centre()).equals(rear)).toBe(false)
+
+    await page.keyboard.press('Escape')
+    await expect(button(page,'Нажмите на игру')).toBeVisible()
+    await expect(inspect).toHaveAttribute('aria-pressed','false')
+    await page.locator('canvas').click()
+    await expect(button(page,'Игра А')).toBeVisible()
+  })
+
+  for (const lifted of ['first','second']) {
+    test(`Pinch zoom switches to rotation after lifting the ${lifted} finger`, async ({page,browserName}) => {
+      test.skip(browserName!=='chromium','Simultaneous contacts use the Chrome DevTools Protocol')
+      await page.setViewportSize({width:900,height:600})
+      await page.goto('/')
+      await button(page,'Осмотреть приставку').tap()
+      await expect(page.locator('#inspect-hint')).toBeVisible()
+
+      const session = await page.context().newCDPSession(page)
+      const touch = (type,...touchPoints) => session.send('Input.dispatchTouchEvent',{type,touchPoints})
+      const left = {id:1,x:300,y:300}
+      const right = {id:2,x:600,y:300}
+      // At this size the case covers the left margin only when zoomed in.
+      const margin = () => page.screenshot({clip:{x:60,y:290,width:20,height:20}})
+      const background = await margin()
+      const showsBackground = async () => (await margin()).equals(background)
+      await touch('touchStart',{...left,x:350},{...right,x:550})
+      await touch('touchMove',left,right)
+      await expect.poll(showsBackground).toBe(false)
+
+      // Keep the other contact down and drag it outwards by a quarter turn.
+      // A stuck pinch would zoom in further instead of exposing the background.
+      const [up,held,dx] = lifted==='first' ? [left,right,195] : [right,left,-195]
+      await touch('touchEnd',up)
+      expect(await showsBackground()).toBe(false)
+      await touch('touchMove',{...held,x:held.x+dx})
+      await expect.poll(showsBackground).toBe(true)
+      await touch('touchEnd')
+    })
+  }
+
+  test('Toggling inspection resumes the race and restores the game Back button', async ({page}) => {
+    await page.clock.install()
+    await page.goto('/')
+    await button(page,'Нажмите на игру').tap()
+    await button(page,'Игра Б').tap()
+    await button(page,'Запуск').tap()
+    const status = page.locator('#status')
+    await expect(status).toHaveText('На старт!')
+    const inspect = button(page,'Осмотреть приставку')
+    const back = button(page,'Назад')
+    await expect(back).toBeVisible()
+    await inspect.tap()
+    await expect(page.locator('#inspect-hint')).toBeVisible()
+    await expect(back).toBeHidden()
+    await expect(button(page,'Игра Б')).toBeHidden()
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('+')
+    await page.clock.fastForward(7000)
+    await inspect.tap()
+    await expect(back).toBeVisible()
+    await expect(status).toBeVisible()
+    await expect(status).toHaveText('На старт!')
+    await page.clock.fastForward(3300)
+    await expect(status).toHaveText('Внимание!')
+    await button(page,'Время').tap()
+    await expect(status).toContainText('«Время»')
+    await back.tap()
+    await expect(button(page,'Нажмите на игру')).toBeVisible()
+    await expect(back).toBeHidden()
+  })
+
   test('Mouse, touch and keyboard can start a race and steer past a barrier', async ({page}) => {
     // Keep normal randomness during WebGL setup. In game A a roll of 0.9
     // blocks both outside lanes, so only one move from the right scores.

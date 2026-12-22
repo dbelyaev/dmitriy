@@ -9,9 +9,9 @@
   <meta name="theme-color" content="#33180d">
   <title>dmitriy.io</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=2">
   <link rel="modulepreload" href="vendor/three.min.js">
-  <script type="module" src="src/main.js"></script>
+  <script type="module" src="src/main.js?v=2"></script>
 </head>
 <body>
   <main>
@@ -23,6 +23,11 @@
       <span>Назад</span>
     </button>
     <nav hidden aria-label="Настройки игры">
+      <button id="inspect" aria-label="Осмотреть приставку" title="Осмотреть приставку" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="m12 2 9 5v10l-9 5-9-5V7Zm0 20V12L3 7m9 5 9-5"/>
+        </svg>
+      </button>
       <button id="sound" aria-label="Выключить звук" title="Выключить звук">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M3 9h4l5-4v14l-5-4H3Z"/>
@@ -52,6 +57,10 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3.5 20 13l-7 1.1L9.8 21Z"/></svg>
         Нажмите на игру
       </button>
+      <div id="inspect-hint" hidden>
+        <span>Поворот мышью · Масштаб колёсиком</span>
+        <span>Поворот одним пальцем · Масштаб двумя</span>
+      </div>
       <output id="status" aria-live="polite" aria-atomic="true" hidden></output>
       <div id="steering" hidden>
         <button data-key="left">← &nbsp; Влево</button>
@@ -65,7 +74,8 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
     </button></form>
     <h2 id="title">Автослалом</h2>
-    <p>Потяните мышью или пальцем, чтобы осмотреть игру. Нажмите на корпус, чтобы приблизиться.</p>
+    <p>Потяните мышью или пальцем, чтобы повернуть камеру над столом. Нажмите на корпус, чтобы приблизиться.</p>
+    <p>Кнопка с кубом открывает осмотр со всех сторон и ставит заезд на паузу. Вращайте приставку мышью, пальцем или стрелками. Меняйте масштаб колёсиком, двумя пальцами или клавишами + и −. Чтобы вернуться, ещё раз нажмите на куб или нажмите Esc.</p>
     <p>Выбирайте кнопки на корпусе мышью, касанием или клавишей Tab. Нажмите Enter или пробел, чтобы активировать выбранную кнопку. За каждый пройденный ряд вы получаете очко. У вас три попытки.</p>
     <dl>
       <dt><kbd>A</kbd> <kbd>B</kbd></dt>
