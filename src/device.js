@@ -1,4 +1,4 @@
-import * as THREE from '../vendor/three.min.js'
+import * as THREE from '../vendor/three.min.js?v=3'
 import { createDisplay } from './lcd.js'
 
 const keys = {

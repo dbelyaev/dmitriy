@@ -57,6 +57,33 @@ test.describe('Touch-enabled browser', () => {
     await expect(button(page,'Игра А')).toBeVisible()
   })
 
+  test('The nearer side looks taller when inspecting from either direction', async ({page}) => {
+    await page.setViewportSize({width:900,height:600})
+    await page.goto('/')
+    await button(page,'Осмотреть приставку').click()
+    await expect(page.locator('#inspect-hint')).toBeVisible()
+    const [[leftNear,rightFar],[leftFar,rightNear]] = await page.locator('canvas').evaluate(async canvas => {
+      // Rotate and read alpha in the same frame, before WebGL clears its buffer.
+      const gl = canvas.getContext('webgl2')
+      const {width,height} = canvas
+      const column = new Uint8Array(4*height)
+      function span(x) {
+        gl.readPixels(x,0,1,height,gl.RGBA,gl.UNSIGNED_BYTE,column)
+        let count = 0
+        for (let i=3;i<column.length;i+=4) if (column[i]) count++
+        return count
+      }
+      async function turn(key,steps) {
+        for (let i=0;i<steps;i++) canvas.dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true}))
+        await new Promise(requestAnimationFrame)
+        return [span(width/2-height*.18),span(width/2+height*.18)]
+      }
+      return [await turn('ArrowRight',3),await turn('ArrowLeft',6)]
+    })
+    expect(leftNear).toBeGreaterThan(rightFar*1.05)
+    expect(rightNear).toBeGreaterThan(leftFar*1.05)
+  })
+
   for (const lifted of ['first','second']) {
     test(`Pinch zoom switches to rotation after lifting the ${lifted} finger`, async ({page,browserName}) => {
       test.skip(browserName!=='chromium','Simultaneous contacts use the Chrome DevTools Protocol')
