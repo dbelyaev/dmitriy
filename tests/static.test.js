@@ -22,6 +22,12 @@ test('Static resources contain actual files after Git LFS checkout', async () =>
   }
 })
 
+test('The walnut WebP includes the scratch depth in its alpha channel', async () => {
+  const wood = await readFile(new URL('assets/walnut.webp',root))
+  assert.equal(wood.toString('ascii',12,16),'VP8X')
+  assert.ok(wood[20] & 0x10, 'WebP alpha flag is missing')
+})
+
 test('The page can load its local ES modules without npm dependencies', async () => {
   const { createScene } = await import('../src/scene.js')
   const { connectDevice } = await import('../src/device.js')
