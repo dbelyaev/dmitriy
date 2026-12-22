@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob:; connect-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="color-scheme" content="dark">
-  <meta name="description" content="Сыграйте в «Автослалом» на трёхмерной модели карманной игры «Электроника ИМ-23». Управляйте кнопками на корпусе или с клавиатуры.">
+  <meta name="description" content="Personal webpage">
   <meta name="theme-color" content="#33180d">
-  <title>Автослалом · Электроника ИМ-23 · dmitriy.io</title>
+  <title>dmitriy.io</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="style.css">
   <link rel="modulepreload" href="vendor/three.min.js">
@@ -39,7 +39,7 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3.5 20 13l-7 1.1L9.8 21Z"/></svg>
         Нажмите на игру
       </button>
-      <output id="status" hidden></output>
+      <output id="status" aria-live="polite" aria-atomic="true" hidden></output>
       <div id="steering" hidden>
         <button data-steer="left">← &nbsp; Влево</button>
         <button data-steer="right">Вправо &nbsp; →</button>

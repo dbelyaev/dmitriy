@@ -74,13 +74,13 @@ async function main() {
     sound.blur()
   }
 
-  function hint() {
-    if (watch.ringingUntil) return 'Будильник · Нажмите любую кнопку на корпусе'
+  function hint(clock) {
+    if (watch.ringingUntil) return 'Будильник '+clock.time+' · Нажмите любую кнопку на корпусе'
     if (watch.editing) {
       const label = watch.screen==='alarm' ? 'Будильник' : 'Часы'
-      return label+' · ← часы · → минуты · «Запуск» сохранит'
+      return label+' '+clock.time+' · ← часы · → минуты · «Запуск» сохранит'
     }
-    if (watch.screen) return 'Нажмите «Время», чтобы вернуться'
+    if (watch.screen) return clock.time+' · Нажмите «Время», чтобы вернуться'
     if (race.holding) return 'Рекорд игры '+(race.mode==='a'?'А':'Б')+' · '+race.best[race.mode]
     switch (race.phase) {
       case 'off': return 'Выберите «Игру А» или «Игру Б»'
@@ -99,7 +99,7 @@ async function main() {
   // repainting the LCD never reset a running deadline.
   let timer = null, remaining = null, deadline
   function sync() {
-    const clock = watch.screen || watch.ringingUntil
+    const clock = watch.screen || watch.ringingUntil ? watch.readout() : null
     const running = enabled() && !clock && race.delay !== null
     if (!running && timer !== null) {
       clearTimeout(timer)
@@ -116,8 +116,8 @@ async function main() {
         sync()
       },delay)
     }
-    device.show(clock ? watch.frame() : raceFrame(race))
-    const message = hint()
+    device.show(clock ? clock.segments : raceFrame(race))
+    const message = hint(clock)
     steering.hidden = pose!=='close' || message!==''
     status.hidden = pose!=='close' || message===''
     if (status.textContent !== message) status.textContent = message

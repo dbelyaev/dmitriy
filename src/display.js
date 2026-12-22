@@ -26,10 +26,12 @@ export function raceFrame(race) {
   return frame
 }
 
-export function clockFrame(minutes, showColon, bell) {
-  const hours = Math.floor(minutes / 60)
-  const display = digits(String(hours * 100 + minutes % 60).padStart(4,'0'))
-  if (showColon) display.push('colon.top','colon.bottom')
-  if (bell) display.push('alarm')
-  return display
+export function clockDisplay(minutes, showColon, bell) {
+  const hours = String(Math.floor(minutes / 60)).padStart(2,'0')
+  const mins = String(minutes % 60).padStart(2,'0')
+  // Only the LCD blinks. The live region keeps a stable, readable time.
+  const time = hours + ':' + mins
+  const segments = digits(showColon ? time : hours + mins)
+  if (bell) segments.push('alarm')
+  return {time, segments}
 }

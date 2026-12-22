@@ -1,4 +1,4 @@
-import { clockFrame } from './display.js'
+import { clockDisplay } from './display.js'
 
 const day = 24*60
 function nowMs() {
@@ -72,10 +72,10 @@ export class Watch {
     }
   }
 
-  frame(now=nowMs()) {
+  readout(now=nowMs()) {
     const editing=this.editing && !this.ringingUntil
     const bell=this.screen==='alarm' || this.alarm>=0
     const colon=editing || Math.floor(now/1000)%2===0
-    return clockFrame(editing ? this.draft : this.minutes(now), colon, bell)
+    return clockDisplay(editing ? this.draft : this.minutes(now), colon, bell)
   }
 }
