@@ -1,5 +1,46 @@
 import * as THREE from '../vendor/three.min.js?v=3'
 
+// Bake the wear once. A fixed seed keeps the same marks on each visit.
+function scratchMap() {
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = 1536
+  const ctx = canvas.getContext('2d')
+  let seed = 1978
+  const random = () => (seed = seed * 16807 % 2147483647) / 2147483647
+
+  for (let i=0;i<480;i++) {
+    const length = 9 + 198*random()**4
+    const bend = length*(random()-.5)*(i%5===0 ? .6 : .12)
+    const depth = .2 + .8*random()**2
+    ctx.save()
+    ctx.translate(random()*canvas.width,random()*canvas.height)
+    ctx.rotate(random()*Math.PI)
+    // A sliding object sometimes leaves several nearly parallel grooves.
+    const count = random()<.18 ? 3 : 1
+    for (let j=0;j<count;j++) {
+      const end = length*(.65+.35*random())
+      const fade = ctx.createLinearGradient(0,0,end,0)
+      fade.addColorStop(0,'transparent')
+      fade.addColorStop(.15+.7*random(),'white')
+      fade.addColorStop(1,'transparent')
+      ctx.strokeStyle = fade
+      ctx.lineWidth = .55 + 1.05*random()
+      ctx.globalAlpha = depth/(1+j*.6)
+      ctx.beginPath()
+      ctx.moveTo(0,0)
+      ctx.quadraticCurveTo(end*.5,bend,end,0)
+      ctx.stroke()
+      ctx.translate((random()-.5)*end*.4,2+5*random())
+      ctx.rotate((random()-.5)*.045)
+    }
+    ctx.restore()
+  }
+  const map = new THREE.CanvasTexture(canvas)
+  map.wrapS = map.wrapT = THREE.MirroredRepeatWrapping
+  map.anisotropy = 4
+  return map
+}
+
 // One continuous plane in the model's XY coordinates. All camera poses
 // look down, so even a very wide window never sees the edge of the desk.
 export async function createTable() {
@@ -10,7 +51,7 @@ export async function createTable() {
   wood.anisotropy = 4
   const material = new THREE.ShaderMaterial({
     transparent: true,
-    uniforms: { wood: { value: wood }, opacity: { value: 1 } },
+    uniforms: { wood: { value: wood }, scratches: { value: scratchMap() }, opacity: { value: 1 } },
     vertexShader: `
       varying vec2 desk;
       void main() {
@@ -19,6 +60,7 @@ export async function createTable() {
       }`,
     fragmentShader: `
       uniform sampler2D wood;
+      uniform sampler2D scratches;
       uniform float opacity;
       varying vec2 desk;
 
@@ -53,6 +95,15 @@ export async function createTable() {
         float haze=exp(-dot(glass,glass)*80.);
         vec3 reflection=vec3(.85,.91,1.)*(.117*highlight+.034*haze);
         reflection*=.82+grain*1.65;
+
+        // The window lights one lip of each groove and shades the other.
+        vec2 wearUV=p/.32+.5;
+        float cut=texture2D(scratches,wearUV).a;
+        float rim=texture2D(scratches,wearUV+vec2(-.00042,.00028)).a;
+        diffuse*=1.-.42*cut;
+        reflection*=1.-.65*cut;
+        reflection+=vec3(1.,.89,.78)*rim*(.096*light+.075*haze+.11*highlight);
+
         vec2 mirror=p+.0062*eye.xy;
         float edgeGlow=(1.-smoothstep(-.003,.005,footprint(mirror)))*smoothstep(0.,.002,d);
         vec3 colour=(diffuse+reflection*shadow)*contact + vec3(1.,.8,.55)*edgeGlow*.021;
