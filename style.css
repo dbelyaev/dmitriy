@@ -64,7 +64,7 @@ nav button, #back {
 nav button:hover, #back:hover { background:#210d07de }
 #inspect[aria-pressed="true"] { color:#2d211c; background:#fff1d8 }
 #sound:not(.muted) .silent, #sound.muted .waves { display:none }
-#keypad { position:absolute; inset:0; pointer-events:none }
+#keypad { position:absolute; inset:0; min-width:0; margin:0; padding:0; border:0; pointer-events:none }
 #keypad button {
   position:absolute;
   transform:translate(-50%,-50%);
