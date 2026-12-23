@@ -1,17 +1,17 @@
-import { digits, lanes, obstacle } from './lcd.js'
+import { digits, lanes, obstacle } from './lcd.js?v=3'
 
 const scoreDigits = n => digits(String(n).padStart(4,' '))
 
-export function raceFrame(race) {
+export function raceFrame(race, alarmEnabled=false) {
   if (race.phase === 'off') return []
   const frame = ['mode.' + race.mode]
+  if (alarmEnabled) frame.push('alarm')
   if (race.holding) return [...frame, ...scoreDigits(Math.min(race.best[race.mode], 9999))]
   if (race.phase === 'ready') return [...frame, ...scoreDigits(race.speed)]
   if (race.blinks % 2 === 0) frame.push(...scoreDigits(race.score))
   if (race.phase === 'grid') return [...frame, ...lanes.slice(-race.lives).map(lane => 'car.'+lane)]
   if (race.phase === 'starting') return [...frame, 'car.'+lanes[race.lane]]
   if (race.phase === 'over') return frame
-  for (let i=0; i<race.lives; i++) frame.push('life.' + i)
   frame.push('car.' + lanes[race.lane])
   race.rows.forEach((mask,row) => {
     // The roadside markings enter from the horizon, one every three steps.

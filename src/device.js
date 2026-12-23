@@ -1,5 +1,5 @@
 import * as THREE from '../vendor/three.min.js?v=3'
-import { createDisplay } from './lcd.js'
+import { createDisplay } from './lcd.js?v=3'
 
 const keys = {
   ArrowLeft:'left', ArrowRight:'right', KeyA:'game_a', KeyB:'game_b',

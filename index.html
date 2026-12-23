@@ -9,9 +9,9 @@
   <meta name="theme-color" content="#33180d">
   <title>dmitriy.io</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=3">
+  <link rel="stylesheet" href="style.css?v=5">
   <link rel="modulepreload" href="vendor/three.min.js?v=3">
-  <script type="module" src="src/main.js?v=3"></script>
+  <script type="module" src="src/main.js?v=5"></script>
 </head>
 <body>
   <main>
@@ -23,6 +23,12 @@
       <span>Назад</span>
     </button>
     <nav hidden aria-label="Настройки игры">
+      <button id="finish" aria-label="Оформление приставки" title="Оформление приставки" aria-haspopup="dialog" aria-controls="finishes">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 3a9 9 0 1 0 0 18h1a2 2 0 0 0 1.6-3.2 2 2 0 0 1 1.6-3.2h1.3c2.2 0 3.5-1.3 3.5-3.5C21 6.6 17 3 12 3Z"/>
+          <g fill="currentColor" stroke="none"><circle cx="7" cy="13" r="1.4"/><circle cx="9" cy="8.5" r="1.4"/><circle cx="14" cy="7.5" r="1.4"/><circle cx="17" cy="11" r="1.4"/></g>
+        </svg>
+      </button>
       <button id="inspect" aria-label="Осмотреть приставку" title="Осмотреть приставку" aria-pressed="false">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="m12 2 9 5v10l-9 5-9-5V7Zm0 20V12L3 7m9 5 9-5"/>
@@ -70,12 +76,20 @@
     </div>
     <noscript>Для игры включите JavaScript.</noscript>
   </main>
-  <dialog aria-labelledby="title">
+  <dialog id="finishes" aria-labelledby="finish-title">
+    <form method="dialog"><button aria-label="Закрыть выбор оформления">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+    </button></form>
+    <h2 id="finish-title">Оформление</h2>
+    <div id="choices"></div>
+  </dialog>
+  <dialog id="instructions" aria-labelledby="title">
     <form method="dialog"><button aria-label="Закрыть инструкцию" autofocus>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
     </button></form>
     <h2 id="title">Автослалом</h2>
     <p>Потяните мышью или пальцем, чтобы повернуть камеру над столом. Нажмите на корпус, чтобы приблизиться.</p>
+    <p>Нажмите на палитру, чтобы выбрать корпус и лицевую панель. Во время выбора заезд приостановлен.</p>
     <p>Кнопка с кубом открывает осмотр со всех сторон и ставит заезд на паузу. Вращайте приставку мышью, пальцем или стрелками. Меняйте масштаб колёсиком, двумя пальцами или клавишами + и −. Чтобы вернуться, ещё раз нажмите на куб или нажмите Esc.</p>
     <p>Выбирайте кнопки на корпусе мышью, касанием или клавишей Tab. Нажмите Enter или пробел, чтобы активировать выбранную кнопку. За каждый пройденный ряд вы получаете очко. У вас три попытки.</p>
     <dl>

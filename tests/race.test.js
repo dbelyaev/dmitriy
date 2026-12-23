@@ -78,7 +78,12 @@ test('The grid and the single right car precede the first moving road segment', 
   assert.equal(race.advance(),'tick')
   assert.equal(race.lane,2)
   assert.equal(race.steps,1)
-  assert.equal(raceFrame(race).filter(id=>id.startsWith('life.')).length,3)
+  const frame = raceFrame(race)
+  assert.ok(!frame.some(id=>id.startsWith('life.')))
+  assert.ok(!frame.includes('alarm'))
+  assert.deepEqual(raceFrame(race,true).filter(id=>!frame.includes(id)),['alarm'])
+  race.lives = 1
+  assert.deepEqual(raceFrame(race),frame)
   assert.ok(raceFrame(race).includes('road.0.left.upper'))
   assert.equal(race.press('left'),undefined)
   assert.equal(race.lane,1)

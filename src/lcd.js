@@ -174,14 +174,7 @@ rows.forEach(([left,right,y1,y2,w,pairs],row)=>{
   })
 })
 
-// Extra indicators for the three attempts in the playable version.
-for (let i=0;i<3;i++) {
-  switches.set('life.'+i,c=>{
-    c.translate(86+92*i,264)
-    path(c,'M9 0 H63 V9 H58 V23 H45 V35 H61 V25 H70 V54 H58 V45 H14 V54 H2 V25 H12 V35 H27 V23 H14 V9 H9 Z')
-    path(c,'M17 4 H55 V13 H17 Z',0,'#9ca391')
-  })
-}
+export const segments = Object.freeze([...switches.keys()])
 
 function surface() {
   const canvas=document.createElement('canvas')

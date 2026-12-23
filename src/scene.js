@@ -1,8 +1,10 @@
+import { stripLights } from './polish.js'
+import { loadVariations } from './variations.js?v=5'
 import * as THREE from '../vendor/three.min.js?v=3'
 import { createTable } from './table.js?v=3'
 import { TableOrbit } from './orbit.js'
 
-function studio(renderer) {
+function studio(renderer,polished=false) {
   const w = 512, h = 256
   const pixels = new Float32Array(w*h*4)
   const panels = [
@@ -20,6 +22,7 @@ function studio(renderer) {
       const dx=(x-cx/s)/sx, dy=(y-cy/s)/sy, dz=(z-cz/s)/sx
       v+=power*Math.exp(-2*(dx**4+dy**4+dz**4))
     }
+    if (polished) v=.73*v+stripLights(x,y,z)
     pixels.set([v*.98,v,v*1.045,1],(j*w+i)*4)
   }
   const sky=new THREE.DataTexture(pixels,w,h,THREE.RGBAFormat,THREE.FloatType)
@@ -45,11 +48,12 @@ export async function createScene(canvas) {
   let camera = parallelCamera
   const foreshortening = new THREE.Matrix4()
   const fit = new THREE.Matrix4()
-  const device = new URL('../assets/avtoslalom.glb', import.meta.url).href
+  const device = new URL('../assets/avtoslalom.glb?v=5', import.meta.url).href
   const [table, asset] = await Promise.all([
     createTable(), new THREE.GLTFLoader().loadAsync(device)
   ])
   const model = asset.scene
+  const variations = await loadVariations(asset,()=>studio(renderer,true))
   // Ground the back of the case on the desk, independent of the GLB pivot.
   const bounds = new THREE.Box3().setFromObject(model,true)
   const rotatedBounds = bounds.clone()
@@ -221,7 +225,7 @@ export async function createScene(canvas) {
   }
   reduced.addEventListener('change',() => invalidate())
   return {
-    model, get camera() { return camera },
+    model, variations, get camera() { return camera },
     invalidate, hitsModel, fly, orbit, atTable, pauseOrbit, rotate, magnify
   }
 }
