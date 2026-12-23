@@ -1,4 +1,4 @@
-import { clockDisplay } from './display.js'
+import { clockDisplay } from './display.js?v=3'
 
 const day = 24*60
 function nowMs() {

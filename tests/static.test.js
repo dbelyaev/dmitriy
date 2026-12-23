@@ -9,6 +9,7 @@ test('Static resources contain actual files after Git LFS checkout', async () =>
   const files = [
     ['assets/avtoslalom.glb', 0, 'glTF'],
     ['assets/piezo.wav', 8, 'WAVE'],
+    ['assets/variations.webp', 8, 'WEBP'],
     ['assets/walnut.webp', 8, 'WEBP'],
     ['previews/desk.jpg', 0, '\xff\xd8\xff'],
     ['previews/play.jpg', 0, '\xff\xd8\xff'],
@@ -54,5 +55,32 @@ test('Every physical key has a labelled HTML button in the close view', async ()
   for (const [tag] of buttons) {
     assert.match(tag,/aria-label="[^"]+"/)
     assert.doesNotMatch(tag,/\bdisabled\b|tabindex="-1"/)
+  }
+})
+
+
+test('The page and the GLB expose the same LCD and eight complete finishes', async () => {
+  const {segments} = await import('../src/lcd.js')
+  const bytes = await readFile(new URL('assets/avtoslalom.glb',root))
+  const gltf = JSON.parse(bytes.toString('utf8',20,20+bytes.readUInt32LE(12)))
+  const lcd = gltf.nodes.find(n=>n.name==='LCD').extras.lcd
+  assert.deepEqual(segments,lcd.segments)
+  assert.ok(segments.includes('alarm'))
+  assert.ok(!segments.some(s=>s.startsWith('life.')))
+  const ext = 'KHR_materials_variants'
+  const variants = gltf.extensions[ext].variants
+  assert.deepEqual(variants.map(v=>v.name),[
+    'original-light-grey','dark-grey','red','ivory','silver','gold','bronze-dark-grey','autoslalom-rally-red'
+  ])
+  for (const node of gltf.nodes.filter(n=>n.mesh!==undefined)) {
+    const [primitive] = gltf.meshes[node.mesh].primitives
+    if (['LCD','steel','alarm','clock'].includes(node.name)) {
+      assert.ok(!primitive.extensions?.[ext])
+      continue
+    }
+    const {mappings} = primitive.extensions[ext]
+    assert.deepEqual(mappings.flatMap(m=>m.variants),variants.map((_,i)=>i))
+    assert.equal(mappings[0].material,primitive.material)
+    assert.ok(mappings.every(m=>gltf.materials[m.material]))
   }
 })

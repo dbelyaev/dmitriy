@@ -1,9 +1,9 @@
-import { createScene } from './scene.js?v=3'
-import { connectDevice } from './device.js?v=3'
+import { createScene } from './scene.js?v=5'
+import { connectDevice } from './device.js?v=5'
 import { createPiezo } from './audio.js'
 import { Race } from './race.js'
-import { Watch } from './clock.js'
-import { raceFrame } from './display.js'
+import { Watch } from './clock.js?v=3'
+import { raceFrame } from './display.js?v=3'
 
 const $ = selector => document.querySelector(selector)
 const loading = $('#loading')
@@ -35,7 +35,9 @@ async function loadPiezo() {
 async function main() {
   const canvas = $('canvas')
   const [view,piezo] = await Promise.all([createScene(canvas),loadPiezo()])
-  const dialog = $('dialog')
+  const finishes = $('#finishes')
+  const instructions = $('#instructions')
+  const dialogOpen = () => finishes.open || instructions.open
   const guide = $('#guide')
   const approach = $('#approach')
   const inspect = $('#inspect')
@@ -55,8 +57,8 @@ async function main() {
   let muted = !!read('muted',0,0,1)
   let pose = 'table'
   let returnTo = null
-  const enabled = () => pose==='close' && !document.hidden && !dialog.open
-  const inspecting = () => pose==='inspect' && !document.hidden && !dialog.open
+  const enabled = () => pose==='close' && !document.hidden && !dialogOpen()
+  const inspecting = () => pose==='inspect' && !document.hidden && !dialogOpen()
   const device = connectDevice(view,canvas,{ enabled, inspecting, select:zoomIn, button, back:zoomOut })
 
   function play(tone) {
@@ -124,7 +126,7 @@ async function main() {
         sync()
       },delay)
     }
-    device.show(clock ? clock.segments : raceFrame(race))
+    device.show(clock ? clock.segments : raceFrame(race,watch.alarm>=0))
     const message = hint(clock)
     keypad.hidden = pose!=='close'
     adjust.hidden = !watch.editing || !!watch.ringingUntil
@@ -182,7 +184,7 @@ async function main() {
     })
   }
   function zoomIn() {
-    if (pose==='table' && !dialog.open) fly('close')
+    if (pose==='table' && !dialogOpen()) fly('close')
   }
   function zoomOut() {
     if (returnTo) fly(returnTo)
@@ -194,22 +196,46 @@ async function main() {
   }
   approach.onclick = zoomIn
   back.onclick = zoomOut
-  $('#help').onclick = () => {
-    dialog.showModal()
-    view.pauseOrbit(true)
-    device.releaseAll()
-    sync()
+  function connectDialog(trigger,dialog) {
+    trigger.onclick = () => {
+      dialog.showModal()
+      dialog.querySelector('[aria-pressed=true]')?.focus()
+      view.pauseOrbit(true)
+      device.releaseAll()
+      sync()
+    }
+    dialog.onclose = () => {
+      view.pauseOrbit(false)
+      if (!trigger.matches(':focus-visible')) trigger.blur()
+      sync()
+    }
+    dialog.onclick = event => {
+      if (event.target !== dialog) return
+      const box = dialog.getBoundingClientRect()
+      if (event.clientX<box.left || event.clientX>box.right ||
+          event.clientY<box.top || event.clientY>box.bottom) dialog.close()
+    }
   }
-  dialog.onclose = () => {
-    view.pauseOrbit(false)
-    $('#help').blur()
-    sync()
-  }
-  dialog.onclick = event => {
-    if (event.target !== dialog) return
-    const box = dialog.getBoundingClientRect()
-    if (event.clientX<box.left || event.clientX>box.right ||
-        event.clientY<box.top || event.clientY>box.bottom) dialog.close()
+  connectDialog($('#help'),instructions)
+  connectDialog($('#finish'),finishes)
+
+  // The GLB's first variant is also its fallback for ordinary glTF viewers.
+  const choices = $('#choices')
+  for (const [index,variation] of view.variations.entries()) {
+    const choice = document.createElement('button')
+    choice.dataset.variation = variation.name
+    choice.textContent = variation.label
+    choice.setAttribute('aria-label',variation.label)
+    choice.setAttribute('aria-pressed',String(index===0))
+    choice.style.setProperty('--position',100*index/(view.variations.length-1)+'%')
+    choice.onclick = () => {
+      variation.apply()
+      view.invalidate()
+      choices.querySelector('[aria-pressed=true]').setAttribute('aria-pressed','false')
+      choice.setAttribute('aria-pressed','true')
+      finishes.close()
+    }
+    choices.append(choice)
   }
 
   function clockTick() {

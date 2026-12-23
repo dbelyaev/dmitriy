@@ -155,6 +155,70 @@ dd { margin:0 }
 dt { white-space:nowrap }
 kbd { display:inline-block; border:1px solid #7b684c; border-bottom-width:2px; border-radius:4px; min-width:24px; text-align:center; font:600 13px/21px system-ui; padding:1px 4px }
 .prizes { margin-bottom:0; font-size:14px }
+#finishes {
+  width: min(94vw, 720px);
+  padding: clamp(18px, 3vw, 30px);
+  color: #fff5dd;
+  background: #291e19;
+  border-color: #ffe7c842;
+  border-radius: 18px;
+}
+#finish-title { color: inherit; font-size: 18px; margin: 0 0 20px }
+#choices { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px }
+#choices button {
+  position: relative;
+  flex-direction: column;
+  border-radius: 10px;
+  border: 1px solid #ffedcb26;
+  background: #fff1d80a;
+  padding: 14px 10px 10px;
+  font-size: 14px;
+}
+#choices button::before {
+  content: "";
+  width: min(95%, 120px);
+  aspect-ratio: 5/3;
+  background: url("assets/variations.webp?v=5") center var(--position) / 100% auto no-repeat;
+  filter: drop-shadow(0 4px 4px #12080488);
+}
+#choices button:hover { background-color: #fff1d81a }
+#choices button[aria-pressed=true] {
+  background-color: #f6d59a21;
+  border-color: #f7d69e;
+}
+#choices button[aria-pressed=true]::after {
+  content: "✓" / "";
+  position: absolute;
+  top: -6px;
+  right: -5px;
+  width: 21px;
+  line-height: 21px;
+  border-radius: 50%;
+  background: #f7d69e;
+  color: #291e19;
+  font-weight: 700;
+}
+@media (max-width:620px) {
+  #choices { grid-template-columns: repeat(2, 1fr) }
+  #choices button { padding: 10px 6px 8px; font-size: 13px }
+  #choices button::before { max-width: min(110px, 16dvh) }
+}
+@media (orientation:portrait) and (max-height:650px) {
+  #finishes { padding: 14px }
+  #finish-title { margin-bottom: 12px }
+  #choices button { gap: 4px; padding: 7px 4px }
+}
+@media (max-width:370px) {
+  #back { width:44px; padding:0 }
+  #back span { display:none }
+}
+@media (orientation:landscape) and (max-height:500px) {
+  #finishes { padding: 14px 20px }
+  #choices { grid-template-columns: repeat(4, 1fr) }
+  #finish-title { margin-bottom: 12px }
+  #choices button { padding: 8px 4px; gap: 4px }
+  #choices button::before { max-width: min(26dvh, 116px) }
+}
 @media (max-width:550px) {
   #guide { bottom: max(12vh,env(safe-area-inset-bottom)) }
   dialog { font-size:14px }
