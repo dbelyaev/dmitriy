@@ -282,3 +282,63 @@ test('The alarm setting controls the symbol below the digits while a mode is sel
   await expect(page.locator('#status')).toContainText('Игра А')
   await expect.poll(async () => (await symbol()).equals(off)).toBe(true)
 })
+
+test.describe('Unsupported browser language', () => {
+  test.use({locale:'de-DE'})
+
+  test('English is the fallback and a chosen language persists', async ({page}) => {
+    await page.goto('/')
+    const html = page.locator('html')
+    await expect(button(page,'Open the game')).toBeVisible()
+    await expect(html).toHaveAttribute('lang','en')
+    await button(page,'Language').click()
+    await expect(button(page,'English')).toHaveAttribute('aria-current','true')
+    await button(page,'Norsk bokmål').click()
+    await expect(button(page,'Åpne spillet')).toBeVisible()
+    await expect(html).toHaveAttribute('lang','nb')
+    await page.reload()
+    await expect(button(page,'Åpne spillet')).toBeVisible()
+    await expect(html).toHaveAttribute('lang','nb')
+  })
+})
+
+test.describe('Norwegian browser', () => {
+  test.use({locale:'nb-NO', reducedMotion:'reduce'})
+
+  test('The language menu pauses the race and switches its status', async ({page}) => {
+    await page.clock.install()
+    await page.goto('/')
+    await button(page,'Åpne spillet').click()
+    await button(page,'Spill A (игра А)').click()
+    await button(page,'Start (ЗАПУСК)').click()
+    const status = page.locator('#status')
+    await expect(status).toHaveText('Klar!')
+
+    const menu = page.locator('#languages')
+    await button(page,'Språk').click()
+    await expect(menu).toBeVisible()
+    await page.clock.fastForward(7000)
+    await expect(status).toHaveText('Klar!')
+    await page.keyboard.press('Escape')
+    await expect(menu).toBeHidden()
+    await expect(button(page,'Tilbake')).toBeVisible()
+    await expect(status).toHaveText('Klar!')
+
+    await button(page,'Språk').click()
+    await button(page,'English').click()
+    await expect(status).toHaveText('On your marks!')
+    await button(page,'Console finish').click()
+    await button(page,'Gold').click()
+    await expect(page.locator('#finishes')).toBeHidden()
+
+    for (const [width,height] of [[1280,800],[390,844],[844,390],[320,568]]) {
+      await page.setViewportSize({width,height})
+      await expect(status).toBeInViewport({ratio:1})
+      await expect(button(page,'Back')).toBeInViewport({ratio:1})
+      await button(page,'Language').click()
+      await expect(menu).toBeInViewport({ratio:1})
+      await page.keyboard.press('Escape')
+      await expect(menu).toBeHidden()
+    }
+  })
+})

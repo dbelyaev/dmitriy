@@ -9,6 +9,7 @@ export default defineConfig({
   use: {
     baseURL,
     browserName: 'chromium',
+    locale: 'ru-RU',
     // Exercise WebGL 2 on CI runners without a GPU.
     launchOptions: { args: ['--enable-unsafe-swiftshader'] }
   },

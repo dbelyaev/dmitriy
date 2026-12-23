@@ -155,6 +155,22 @@ dd { margin:0 }
 dt { white-space:nowrap }
 kbd { display:inline-block; border:1px solid #7b684c; border-bottom-width:2px; border-radius:4px; min-width:24px; text-align:center; font:600 13px/21px system-ui; padding:1px 4px }
 .prizes { margin-bottom:0; font-size:14px }
+#languages {
+  inset: calc(var(--edge) + 52px) max(var(--gutter),env(safe-area-inset-right)) auto auto;
+  margin:0;
+  width:max-content;
+  color:#fff5dd;
+  background:#210d07f2;
+  border:1px solid #ffe7c842;
+  border-radius:14px;
+  box-shadow:0 8px 24px #17070280;
+  padding:6px;
+}
+#languages::backdrop { background:transparent; backdrop-filter:none }
+#languages button { width:100%; justify-content:flex-start; min-height:40px; padding:0 14px; border-radius:9px }
+#languages button:hover { background:#ffe7c824 }
+#languages button[aria-current="true"] { color:#2d211c; background:#fff1d8 }
+#languages button:focus-visible { outline-offset:-4px }
 #finishes {
   width: min(94vw, 720px);
   padding: clamp(18px, 3vw, 30px);
@@ -208,9 +224,12 @@ kbd { display:inline-block; border:1px solid #7b684c; border-bottom-width:2px; b
   #finish-title { margin-bottom: 12px }
   #choices button { gap: 4px; padding: 7px 4px }
 }
-@media (max-width:370px) {
+@media (max-width:430px) {
   #back { width:44px; padding:0 }
   #back span { display:none }
+}
+@media (max-width:340px) {
+  nav { gap:4px }
 }
 @media (orientation:landscape) and (max-height:500px) {
   #finishes { padding: 14px 20px }
@@ -232,4 +251,5 @@ kbd { display:inline-block; border:1px solid #7b684c; border-bottom-width:2px; b
   #back { padding:0 }
   #back span { display:none }
   nav { flex-direction:column }
+  #languages { top:var(--edge); right:calc(max(var(--gutter),env(safe-area-inset-right)) + 46px) }
 }
