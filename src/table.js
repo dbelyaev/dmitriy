@@ -3,7 +3,7 @@ import * as THREE from '../vendor/three.min.js?v=3'
 // One continuous plane in the model's XY coordinates. All camera poses
 // look down, so even a very wide window never sees the edge of the desk.
 export async function createTable() {
-  const walnut = new URL('../assets/walnut.webp', import.meta.url).href
+  const walnut = new URL('../assets/walnut.webp?v=2', import.meta.url).href
   const wood = await new THREE.TextureLoader().loadAsync(walnut)
   wood.colorSpace = THREE.SRGBColorSpace
   wood.wrapS = wood.wrapT = THREE.MirroredRepeatWrapping
@@ -34,7 +34,8 @@ export async function createTable() {
       void main() {
         vec2 p=desk;
         vec2 uv=mat2(.979,-.204,.204,.979)*p/.29 + vec2(.49,.53);
-        vec3 walnut=texture2D(wood,uv).rgb;
+        vec4 surface=texture2D(wood,uv);
+        vec3 walnut=surface.rgb;
         float grain=dot(walnut,vec3(.31,.62,.07));
         walnut=mix(walnut,vec3(grain),.14);
         float d=max(0.,footprint(p));
@@ -53,6 +54,15 @@ export async function createTable() {
         float haze=exp(-dot(glass,glass)*80.);
         vec3 reflection=vec3(.85,.91,1.)*(.117*highlight+.034*haze);
         reflection*=.82+grain*1.65;
+
+        // The window lights one lip of each groove and shades the other.
+        // The walnut alpha channel stores inverted half-depth.
+        float cut=2.*(1.-surface.a);
+        float rim=2.*(1.-texture2D(wood,uv+vec2(-.00039,.00040)).a);
+        diffuse*=1.-.42*cut;
+        reflection*=1.-.65*cut;
+        reflection+=vec3(1.,.89,.78)*rim*(.096*light+.075*haze+.11*highlight);
+
         vec2 mirror=p+.0062*eye.xy;
         float edgeGlow=(1.-smoothstep(-.003,.005,footprint(mirror)))*smoothstep(0.,.002,d);
         vec3 colour=(diffuse+reflection*shadow)*contact + vec3(1.,.8,.55)*edgeGlow*.021;

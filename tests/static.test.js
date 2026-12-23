@@ -22,6 +22,22 @@ test('Static resources contain actual files after Git LFS checkout', async () =>
   }
 })
 
+test('The walnut WebP includes the scratch depth in its alpha channel', async () => {
+  const wood = await readFile(new URL('assets/walnut.webp',root))
+  assert.equal(wood.toString('ascii',12,16),'VP8X')
+  assert.ok(wood[20] & 0x10, 'WebP alpha flag is missing')
+  let alpha
+  for (let pos=12;pos+8<=wood.length;) {
+    const length = wood.readUInt32LE(pos+4)
+    if (wood.toString('ascii',pos,pos+4)==='ALPH') alpha = wood.subarray(pos+8,pos+8+length)
+    pos += 8 + length + length%2
+  }
+  assert.ok(alpha, 'WebP alpha chunk is missing')
+  // A flat mask compresses to about 100 bytes, the baked scratches to about 28 kB.
+  assert.equal(alpha[0] & 3, 1, 'WebP alpha is not compressed')
+  assert.ok(alpha.length>10000, 'WebP alpha holds no scratch map')
+})
+
 test('The page can load its local ES modules without npm dependencies', async () => {
   const { createScene } = await import('../src/scene.js')
   const { connectDevice } = await import('../src/device.js')
