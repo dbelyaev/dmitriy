@@ -363,6 +363,186 @@ test.describe('Box on the table', () => {
   })
 })
 
+test.describe('Close look at the box', () => {
+  test.use({locale:'en',reducedMotion:'reduce',viewport:{width:1280,height:800}})
+  const ready = page => expect(page.locator('canvas')).toHaveAttribute('data-box',/used|new/)
+  const onDesk = {x:230,y:150}
+  const loads = page => {
+    const list = []
+    page.on('request',r=>{ if (/\/carton-[\w-]+\.(glb|webp)/.test(r.url())) list.push(r.url().match(/carton-([\w-]+\.\w+)/)[1]) })
+    return list
+  }
+  const middle = async page => (await page.screenshot({clip:{x:300,y:180,width:700,height:440}})).toString('base64')
+
+  test('Clicking the box opens the close look, dragging it only turns the camera', async ({page}) => {
+    const requests = loads(page)
+    await page.goto('/')
+    await ready(page)
+    await page.mouse.move(onDesk.x,onDesk.y)
+    await page.mouse.down()
+    await page.mouse.move(onDesk.x+120,onDesk.y)
+    await page.mouse.move(onDesk.x,onDesk.y)
+    await page.mouse.up()
+    await expect(button(page,'Open the game')).toBeVisible()
+    expect(requests).toEqual([])
+
+    await page.mouse.click(onDesk.x,onDesk.y)
+    await expect(button(page,'Box')).toHaveAttribute('aria-pressed','true')
+    expect(requests.sort()).toEqual(['used-2048.webp','used.glb'])
+    const shut = await middle(page)
+    await button(page,'Open the box').click()
+    await expect(button(page,'Close the box')).toBeVisible()
+    await expect.poll(() => middle(page)).not.toBe(shut)
+    await button(page,'Close the box').click()
+    await expect.poll(() => middle(page)).toBe(shut)
+
+    await page.keyboard.press('Escape')
+    await expect(button(page,'Open the game')).toBeVisible()
+    await expect(page.locator('#inspect-tools')).toBeHidden()
+    await page.locator('canvas').click()
+    await expect(button(page,'Game A (игра А)')).toBeVisible()
+  })
+
+  test('The keyboard reaches the box from a paused race and Escape resumes it', async ({page}) => {
+    await page.clock.install()
+    await page.goto('/')
+    await ready(page)
+    await button(page,'Open the game').click()
+    await button(page,'Game A (игра А)').click()
+    await freezeClock(page)
+    await button(page,'Start (ЗАПУСК)').click()
+    await button(page,'Inspect the console').press('Enter')
+    await page.clock.runFor(100)
+    await expect(button(page,'Console')).toHaveAttribute('aria-pressed','true')
+    await expect(button(page,'Open the box')).toBeHidden()
+    await button(page,'Box').press('Enter')
+    await expect(async () => {
+      await page.clock.runFor(100)
+      await expect(button(page,'Open the box')).toBeVisible({timeout:100})
+    }).toPass()
+    await expect(button(page,'Box')).toBeFocused()
+    await page.keyboard.press('Tab')
+    await expect(button(page,'Open the box')).toBeFocused()
+    await page.keyboard.press('Space')
+    await expect(button(page,'Close the box')).toBeFocused()
+    await page.clock.fastForward(7000)
+    await page.keyboard.press('Escape')
+    await page.clock.runFor(100)
+    await expect(button(page,'Back')).toBeVisible()
+    await expect(button(page,'Inspect the console')).toBeFocused()
+    await expect(page.locator('#status')).toHaveText('On your marks!')
+    await page.clock.fastForward(3300)
+    await expect(page.locator('#status')).toHaveText('Get set!')
+  })
+
+  test('Another choice replaces the inspected box and no box leaves the console', async ({page}) => {
+    const requests = loads(page)
+    await page.goto('/')
+    await ready(page)
+    await page.mouse.click(onDesk.x,onDesk.y)
+    await expect(button(page,'Open the box')).toBeVisible()
+    const used = await middle(page)
+    await button(page,'Appearance').click()
+    await button(page,'New').click()
+    await expect(page.locator('#notice')).toBeHidden()
+    await expect.poll(() => middle(page)).not.toBe(used)
+    expect(requests).toContain('new.glb')
+    await button(page,'Appearance').click()
+    await button(page,'No box').click()
+    await expect(page.locator('#subjects')).toBeHidden()
+    await expect(button(page,'Open the box')).toBeHidden()
+    await expect(page.locator('#inspect-hint')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(button(page,'Open the game')).toBeVisible()
+  })
+
+  test('Every visit to the box gives its video memory back', async ({page}) => {
+    await page.addInitScript(() => {
+      const gl = WebGL2RenderingContext.prototype
+      const {createTexture,deleteTexture} = gl
+      window.textures = new Set()
+      gl.createTexture = function() {
+        const texture = createTexture.call(this)
+        window.textures.add(texture)
+        return texture
+      }
+      gl.deleteTexture = function(texture) {
+        window.textures.delete(texture)
+        deleteTexture.call(this,texture)
+      }
+    })
+    const textures = () => page.evaluate(() => window.textures.size)
+    await page.goto('/')
+    await ready(page)
+    await page.waitForTimeout(300)
+    const before = await textures()
+    for (let i=0;i<2;i++) {
+      await page.mouse.click(onDesk.x,onDesk.y)
+      await button(page,'Open the box').click()
+      await expect.poll(textures).toBeGreaterThan(before)
+      await page.keyboard.press('Escape')
+      await expect(button(page,'Open the game')).toBeVisible()
+      await expect.poll(textures).toBe(before)
+      // Nothing may return with the following frames.
+      await page.waitForTimeout(300)
+      expect(await textures()).toBe(before)
+    }
+  })
+
+  test('A failed download stays on the desk and a second click retries', async ({page}) => {
+    await page.route('**/carton-used.glb*',route=>route.fulfill({body:'broken'}))
+    await page.goto('/')
+    await ready(page)
+    await page.mouse.click(onDesk.x,onDesk.y)
+    await expect(page.locator('#notice')).toHaveText('Could not load the box. Try again.')
+    await expect(page.locator('#inspect-tools')).toBeHidden()
+    await page.unroute('**/carton-used.glb*')
+    await page.mouse.click(onDesk.x,onDesk.y)
+    await expect(button(page,'Open the box')).toBeVisible()
+  })
+
+  test('Opening the game while the box loads is not interrupted', async ({page}) => {
+    let release
+    const held = new Promise(resolve => { release = resolve })
+    await page.route('**/carton-used.glb*',async route => { await held; await route.continue() })
+    await page.goto('/')
+    await ready(page)
+    await page.mouse.click(onDesk.x,onDesk.y)
+    await expect(page.locator('#notice')).toHaveText('Loading the box…')
+    await page.keyboard.press('Enter')
+    await expect(button(page,'Game A (игра А)')).toBeVisible()
+    const response = page.waitForResponse('**/carton-used.glb*')
+    release()
+    await (await response).finished()
+    await page.waitForTimeout(500)
+    await expect(button(page,'Game A (игра А)')).toBeVisible()
+    await expect(page.locator('#inspect-tools')).toBeHidden()
+    await page.keyboard.press('Escape')
+    await page.mouse.click(onDesk.x,onDesk.y)
+    await expect(button(page,'Open the box')).toBeVisible()
+  })
+
+  for (const locale of ['en','nb','ru']) {
+    test.describe(locale, () => {
+      test.use({locale})
+      test('The controls fit small screens in '+locale, async ({page}) => {
+        await page.goto('/')
+        await ready(page)
+        await page.mouse.click(onDesk.x,onDesk.y)
+        await expect(page.locator('#open-box')).toBeVisible()
+        for (const [width,height] of [[390,844],[844,390],[320,568],[720,900],[1280,800]]) {
+          await page.setViewportSize({width,height})
+          const covered = await page.evaluate(() => [...document.querySelectorAll('#inspect-tools button, nav button')].filter(e => {
+            const {x,y,width:w,height:h} = e.getBoundingClientRect()
+            return [[x+3,y+h/2],[x+w-3,y+h/2],[x+w/2,y+h/2]].some(([a,b])=>!e.contains(document.elementFromPoint(a,b)))
+          }).map(e=>e.id || e.dataset.subject))
+          expect(covered,width+'×'+height).toEqual([])
+        }
+      })
+    })
+  }
+})
+
 test('The alarm setting controls the symbol below the digits while a mode is selected', async ({page}) => {
   await page.emulateMedia({reducedMotion:'reduce'})
   await page.setViewportSize({width:1190,height:860})

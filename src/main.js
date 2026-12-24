@@ -1,7 +1,7 @@
-import { t, translate, setLanguage } from './i18n.js?v=7'
-import { createScene } from './scene.js?v=6'
-import { boxes } from './box.js'
-import { connectDevice } from './device.js?v=5'
+import { t, translate, setLanguage } from './i18n.js?v=8'
+import { createScene } from './scene.js?v=7'
+import { boxes } from './box.js?v=2'
+import { connectDevice } from './device.js?v=6'
 import { createPiezo } from './audio.js'
 import { Race } from './race.js'
 import { Watch } from './clock.js?v=3'
@@ -48,6 +48,10 @@ async function main() {
   const approach = $('#approach')
   const inspect = $('#inspect')
   const inspectHint = $('#inspect-hint')
+  const tools = $('#inspect-tools')
+  const subjects = $('#subjects')
+  const openBox = $('#open-box')
+  const notice = $('#notice')
   const back = $('#back')
   const status = $('#status')
   const steering = $('#steering')
@@ -62,9 +66,11 @@ async function main() {
   let muted = !!read('muted',0,0,1)
   let pose = 'table'
   let returnTo = null
+  let subject = 'console'
+  let boxOpen = false
   const enabled = () => pose==='close' && !document.hidden && !dialogOpen()
   const inspecting = () => pose==='inspect' && !document.hidden && !dialogOpen()
-  const device = connectDevice(view,canvas,{ enabled, inspecting, select:zoomIn, button, back:zoomOut })
+  const device = connectDevice(view,canvas,{ enabled, inspecting, select, button, back:zoomOut })
 
   function play(tone) {
     if (!muted) piezo.play(tone)
@@ -162,13 +168,66 @@ async function main() {
     sync()
   }
 
-  function fly(target) {
+  // A short message in place of the hint, for as long as asked.
+  let noticeTimer
+  function say(key,duration) {
+    clearTimeout(noticeTimer)
+    notice.hidden = !key
+    if (!key) return
+    notice.dataset.i18n = key
+    translate(notice)
+    if (duration) noticeTimer = setTimeout(say,duration)
+  }
+  function showTools() {
+    tools.hidden = pose!=='inspect'
+    subjects.hidden = view.box.kind==='none'
+    for (const choice of subjects.querySelectorAll('button')) {
+      choice.setAttribute('aria-pressed',String(choice.dataset.subject===subject))
+    }
+    openBox.hidden = subject!=='box'
+    openBox.dataset.i18n = boxOpen ? 'boxClose' : 'boxOpen'
+    translate(openBox)
+  }
+  function present(kind) {
+    view.present(kind)
+    subject = kind
+    showTools()
+  }
+  // The complete box only loads when someone wants to see it up close. Stay
+  // put until it is ready, and drop it if the visitor has moved on.
+  async function showBox() {
+    const from = pose
+    if (!['table','inspect'].includes(from) || view.box.kind==='none') return
+    say('boxLoading')
+    tools.setAttribute('aria-busy','true')
+    let ready = false, failed = false
+    try {
+      ready = await view.prepareBox()
+    } catch (error) {
+      failed = true
+      console.warn('The box is unavailable',error)
+    }
+    if (!ready && !failed) return
+    tools.removeAttribute('aria-busy')
+    say(failed ? 'boxError' : null,5000)
+    const stayed = pose===from && !document.hidden && !dialogOpen()
+    if (failed) {
+      if (pose==='inspect' && subject==='box') present('console')
+    } else if (!stayed) {
+      if (pose==='table') view.releaseBox()
+    } else if (from==='table') fly('inspect','box')
+    else present('box')
+  }
+
+  function fly(target,kind='console') {
     const transferFocus = document.activeElement?.matches('button:focus-visible')
     const entering = target==='inspect'
     const leaving = returnTo!==null
     returnTo = entering ? pose : null
     pose = 'moving'
-    back.hidden = guide.hidden = true
+    back.hidden = guide.hidden = tools.hidden = true
+    say(null)
+    tools.removeAttribute('aria-busy')
     inspect.setAttribute('aria-pressed',String(entering))
     inspect.dataset.i18nTitle = entering ? 'inspectEnd' : 'inspect'
     translate(inspect)
@@ -177,6 +236,9 @@ async function main() {
     sync()
     view.fly(target,() => {
       pose = target
+      subject = entering ? kind : 'console'
+      boxOpen = false
+      showTools()
       back.hidden = pose!=='close'
       approach.hidden = pose!=='table'
       inspectHint.hidden = !entering
@@ -192,10 +254,14 @@ async function main() {
         const next = leaving ? inspect : viewButton
         next.focus({preventScroll:true})
       }
-    })
+    },kind)
   }
   function zoomIn() {
     if (pose==='table' && !dialogOpen()) fly('close')
+  }
+  function select(kind) {
+    if (kind==='box') void showBox()
+    else zoomIn()
   }
   function zoomOut() {
     if (returnTo) fly(returnTo)
@@ -206,6 +272,17 @@ async function main() {
     else if (pose!=='moving') fly('inspect')
   }
   approach.onclick = zoomIn
+  for (const choice of subjects.querySelectorAll('button')) {
+    choice.onclick = () => {
+      if (choice.dataset.subject==='box') void showBox()
+      else present('console')
+    }
+  }
+  openBox.onclick = () => {
+    boxOpen = !boxOpen
+    view.openBox(boxOpen)
+    showTools()
+  }
   back.onclick = zoomOut
   function connectDialog(trigger,dialog) {
     trigger.onclick = () => {
@@ -288,6 +365,11 @@ async function main() {
       if (result!=='ready') return
       save('box',kind)
       finishes.close()
+      showTools()
+      // Exchange an inspected box as well.
+      if (pose!=='inspect' || subject!=='box') return
+      if (kind==='none') present('console')
+      else void showBox()
     }
     boxChoices.append(choice)
   }

@@ -1,19 +1,21 @@
-import * as THREE from '../vendor/three.min.js?v=3'
+import * as THREE from '../vendor/three.min.js?v=4'
 
 // The carton lies face up behind the console, cropped by the edge of the window.
 // Metres on the desk and radians. The models only include the sides seen from here.
 export const place = {x:-.124,y:.034,angle:.8}
 export const boxes = ['used','new','none']
 // Quieter than the console without looking unlit.
-const brightness = .4
+export const brightness = .4
 const fadeTime = 350
 
 async function load(kind,{renderer,scene,camera}) {
-  const url = new URL('../assets/box-'+kind+'.glb?v=1', import.meta.url).href
+  const url = new URL('../assets/box-'+kind+'.glb?v=2', import.meta.url).href
   const {scene:model} = await new THREE.GLTFLoader().loadAsync(url)
   const bounds = new THREE.Box3().setFromObject(model,true)
   model.position.set(place.x,place.y,-bounds.min.z)
   model.rotation.z = place.angle
+  // A click can come before the first frame.
+  model.updateMatrixWorld(true)
   const materials = new Set()
   model.traverse(item => {
     if (!item.isMesh) return
@@ -36,7 +38,7 @@ async function load(kind,{renderer,scene,camera}) {
       material.dispose()
     }
   }
-  return {kind,model,materials,dispose}
+  return {kind,model,bounds,materials,dispose}
 }
 
 // Keeps at most one box on the desk. The table draws its shadow.
@@ -83,12 +85,21 @@ export class DeskBox {
     return true
   }
 
+  // A plain block is enough to find the box under the pointer.
+  hit(ray) {
+    if (!this.current) return false
+    const {model,bounds} = this.current
+    const local = ray.clone().applyMatrix4(model.matrixWorld.clone().invert())
+    return local.intersectsBox(bounds)
+  }
+
   // Returns true while the entrance is running. `opacity` fades the box away
-  // in the close view and together with the desk.
-  update(dt,opacity) {
+  // in the close view and together with the desk. A box that has been picked up
+  // leaves only its shadow behind.
+  update(dt,opacity,shadow=opacity) {
     this.fade = Math.min(1,this.fade+dt*1000/fadeTime)
     const alpha = this.current ? this.fade*opacity : 0
-    this.uniforms.boxOpacity.value = alpha
+    this.uniforms.boxOpacity.value = this.current ? this.fade*shadow : 0
     if (!this.current) return false
     this.current.model.visible = alpha>0
     for (const material of this.current.materials) material.opacity = alpha

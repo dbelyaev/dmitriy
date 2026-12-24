@@ -1,7 +1,8 @@
-// Optional offline rebuild of the box on the table and its thumbnails.
-// node tools/bake-box.js <avtoslalom-box/revisions/r02/build-001> [absolute-path-to-cwebp]
-// Requires Playwright Chromium and cwebp. Only surfaces that the table camera
-// can see are kept, so the results are not complete models.
+// Optional offline rebuild of the box on the table, the complete box for the
+// close look and the thumbnails.
+// node tools/bake-box.js <avtoslalom-box/revisions/r03/build-001> [absolute-path-to-cwebp]
+// Requires Playwright Chromium and cwebp. The box on the table keeps only the
+// surfaces that its camera can see.
 import { chromium } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -9,6 +10,8 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import assert from 'node:assert/strict'
 import { place } from '../src/box.js'
+import { artworkWidths } from '../src/carton.js'
+import { repack } from './carton-glb.js'
 
 const [source,cwebp='cwebp'] = process.argv.slice(2)
 assert.ok(source,'Pass the folder with avtoslalom-box-used.glb and avtoslalom-box-new.glb')
@@ -38,17 +41,14 @@ function readGLB(path) {
       data[read](byteOffset+i*(stride ?? size*width)+j*width)))
   }
   const surfaces = {print:[],board:[]}
-  // The exporter stores every transform as a column-major matrix.
-  const identity = [1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1]
-  const multiply = (a,b) => a.map((_,i)=>[0,1,2,3].reduce((sum,k)=>sum+a[k*4+i%4]*b[(i>>2)*4+k],0))
+  // Animated files store plain translations. The skinned lid needs none.
   function visit(index,parent) {
-    const {mesh,children=[],matrix=identity,translation,rotation,scale} = gltf.nodes[index]
-    assert.ok(!translation && !rotation && !scale,'Expected matrix transforms')
-    const world = multiply(parent,matrix)
-    const move = w => p => [0,1,2].map(i=>p[0]*world[i]+p[1]*world[4+i]+p[2]*world[8+i]+w*world[12+i])
+    const {mesh,children=[],matrix,translation=[0,0,0],rotation,scale} = gltf.nodes[index]
+    assert.ok(!matrix && !rotation && !scale,'Expected translations only')
+    const origin = parent.map((x,i)=>x+translation[i])
     if (mesh!==undefined) for (const {attributes,indices,material} of gltf.meshes[mesh].primitives) {
-      const position = values(attributes.POSITION).map(move(1))
-      const normal = values(attributes.NORMAL).map(move(0))
+      const position = values(attributes.POSITION).map(p=>p.map((x,i)=>x+origin[i]))
+      const normal = values(attributes.NORMAL)
       const uv = attributes.TEXCOORD_0===undefined ? null : values(attributes.TEXCOORD_0)
       const order = values(indices).flat()
       const {name} = gltf.materials[material]
@@ -56,10 +56,10 @@ function readGLB(path) {
         surfaces[name].push(order.slice(i,i+3).map(j=>({position:position[j],normal:normal[j],uv:uv?.[j] ?? [0,0]})))
       }
     }
-    for (const child of children) visit(child,world)
+    for (const child of children) visit(child,origin)
   }
-  for (const node of gltf.scenes[gltf.scene ?? 0].nodes) visit(node,identity)
-  return {gltf,surfaces,image:view(gltf.images[0].bufferView)}
+  for (const node of gltf.scenes[gltf.scene ?? 0].nodes) visit(node,[0,0,0])
+  return {gltf,surfaces,view,image:view(gltf.images[0].bufferView)}
 }
 
 // Rasterize triangle numbers from every camera direction the table allows.
@@ -115,6 +115,21 @@ function layout(triangles) {
     vertex.uv = [vertex.uv[0],(y-part.from+part.top)/height]
   }
   return {parts,pixels}
+}
+
+function pack(gltf,binary) {
+  const json = Buffer.from(JSON.stringify(gltf))
+  const text = Buffer.alloc(Math.ceil(json.length/4)*4,' ')
+  json.copy(text)
+  const chunk = (type,data) => {
+    const head = Buffer.alloc(8)
+    head.writeUInt32LE(data.length,0); head.write(type,4,'latin1')
+    return Buffer.concat([head,data])
+  }
+  const body = Buffer.concat([chunk('JSON',text),chunk('BIN\0',binary)])
+  const head = Buffer.alloc(12)
+  head.write('glTF',0,'latin1'); head.writeUInt32LE(2,4); head.writeUInt32LE(12+body.length,8)
+  return Buffer.concat([head,body])
 }
 
 function writeGLB(surfaces,image,materials) {
@@ -173,18 +188,7 @@ function writeGLB(surfaces,image,materials) {
     images:[{mimeType:'image/webp',bufferView:append(image)}],
     bufferViews:views, accessors, buffers:[{byteLength:offset}]
   }
-  const json = Buffer.from(JSON.stringify(gltf))
-  const text = Buffer.alloc(Math.ceil(json.length/4)*4,' ')
-  json.copy(text)
-  const chunk = (type,data) => {
-    const head = Buffer.alloc(8)
-    head.writeUInt32LE(data.length,0); head.write(type,4,'latin1')
-    return Buffer.concat([head,data])
-  }
-  const body = Buffer.concat([chunk('JSON',text),chunk('BIN\0',Buffer.concat(chunks))])
-  const head = Buffer.alloc(12)
-  head.write('glTF',0,'latin1'); head.writeUInt32LE(2,4); head.writeUInt32LE(12+body.length,8)
-  return Buffer.concat([head,body])
+  return pack(gltf,Buffer.concat(chunks))
 }
 
 async function crop([src,parts,width,pixels,atlas]) {
@@ -248,7 +252,7 @@ try {
     execFileSync(cwebp,['-quiet','-m','6','-q',String(quality),'-sharp_yuv',input,'-o',output])
   }
   for (const kind of ['used','new']) {
-    const {gltf,surfaces,image} = readGLB(join(source,`avtoslalom-box-${kind}.glb`))
+    const {gltf,surfaces,view,image} = readGLB(join(source,`avtoslalom-box-${kind}.glb`))
     const triangles = [...surfaces.print,...surfaces.board]
     const keep = visible(triangles)
     const print = surfaces.print.filter((_,i)=>keep[i])
@@ -261,6 +265,14 @@ try {
     const glb = writeGLB({print,board},picture,gltf.materials)
     writeFileSync(join(root,'assets',`box-${kind}.glb`),glb)
     console.log(`${kind}: ${print.length+board.length} of ${triangles.length} triangles, ${textureWidth} × ${pixels} texture (${picture.length} bytes), ${glb.length} bytes`)
+    const full = repack(gltf,view)
+    writeFileSync(join(root,'assets',`carton-${kind}.glb`),pack(full.gltf,full.binary))
+    const artwork = join(temp,kind+'.jpg')
+    writeFileSync(artwork,image)
+    for (const width of artworkWidths) {
+      execFileSync(cwebp,['-quiet','-m','6','-q','80','-sharp_yuv','-resize',String(width),'0',artwork,
+        '-o',join(root,'assets',`carton-${kind}-${width}.webp`)])
+    }
   }
   const urls = ['used','new'].map(kind=>`/source/avtoslalom-box-${kind}.glb`)
   webp(await page.evaluate(thumbnails,[urls,240,144]),join(root,'assets/box-variations.webp'),84)

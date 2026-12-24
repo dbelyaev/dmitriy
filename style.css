@@ -64,6 +64,30 @@ nav button, #back {
 nav button:hover, #back:hover { background:#210d07de }
 #inspect[aria-pressed="true"] { color:#2d211c; background:#fff1d8 }
 #sound:not(.muted) .silent, #sound.muted .waves { display:none }
+#inspect-tools {
+  position: absolute;
+  top: var(--edge);
+  left: max(var(--gutter),env(safe-area-inset-left));
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  z-index: 1;
+}
+#subjects { display:flex; margin:0; padding:3px; min-width:0 }
+#subjects, #open-box {
+  height: 44px;
+  background: #160b078a;
+  border: 1px solid #ffe7c842;
+  border-radius: 24px;
+  box-shadow: 0 2px 8px #17070229;
+  font-size: 14px;
+}
+#subjects button { padding:0 14px; border-radius:20px }
+#subjects button[aria-pressed="true"] { color:#2d211c; background:#fff1d8 }
+#open-box { padding:0 18px }
+#open-box:hover, #subjects button:not([aria-pressed="true"]):hover { background:#210d07de }
+#inspect-tools[aria-busy=true] { cursor:progress }
+#notice:not([hidden]) ~ * { display:none }
 #keypad { position:absolute; inset:0; min-width:0; margin:0; padding:0; border:0; pointer-events:none }
 #keypad button {
   position:absolute;
@@ -241,6 +265,9 @@ kbd { display:inline-block; border:1px solid #7b684c; border-bottom-width:2px; b
   .choices button { gap: 4px; padding: 6px 4px }
   .choices button::before { max-width: 11dvh }
 }
+@media (max-width:700px) and (orientation:portrait) {
+  #inspect-tools { top:calc(var(--edge) + 58px); right:var(--gutter); left:var(--gutter); justify-content:center }
+}
 @media (max-width:430px) {
   #back { width:44px; padding:0 }
   #back span { display:none }
@@ -265,6 +292,7 @@ kbd { display:inline-block; border:1px solid #7b684c; border-bottom-width:2px; b
   #guide { bottom:2.25vh; font-size:14px }
   #status, #steering { font-size:13px }
   nav button, #back { width:38px; height:38px }
+  #subjects, #open-box { height:38px }
   #back { padding:0 }
   #back span { display:none }
   nav { flex-direction:column }

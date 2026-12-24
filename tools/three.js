@@ -1,7 +1,7 @@
 // The home page loads this subset as a single, local ES module.
 export {
-  Box3, CanvasTexture, DataTexture, DirectionalLight, EquirectangularReflectionMapping,
-  FloatType, MathUtils, Matrix4, Mesh, MirroredRepeatWrapping, NeutralToneMapping,
+  AnimationMixer, Box3, CanvasTexture, DataTexture, DirectionalLight, EquirectangularReflectionMapping,
+  FloatType, LoopOnce, MathUtils, Matrix4, Mesh, MeshDepthMaterial, MirroredRepeatWrapping, NeutralToneMapping,
   OrthographicCamera, PCFShadowMap, PMREMGenerator, PerspectiveCamera, PlaneGeometry, RGBAFormat,
   Raycaster, SRGBColorSpace, Scene, ShaderMaterial, TextureLoader, Vector2, Vector3,
   WebGLRenderer

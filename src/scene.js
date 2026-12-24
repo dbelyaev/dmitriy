@@ -1,9 +1,10 @@
 import { stripLights } from './polish.js'
 import { loadVariations } from './variations.js?v=5'
-import * as THREE from '../vendor/three.min.js?v=3'
-import { createTable } from './table.js?v=4'
+import * as THREE from '../vendor/three.min.js?v=4'
+import { createTable } from './table.js?v=5'
 import { TableOrbit } from './orbit.js'
-import { DeskBox } from './box.js'
+import { DeskBox, brightness, place } from './box.js?v=2'
+import { loadCarton } from './carton.js'
 
 function studio(renderer,polished=false) {
   const w = 512, h = 256
@@ -47,6 +48,7 @@ export async function createScene(canvas,finish) {
   const parallelCamera = new THREE.OrthographicCamera(-1,1,1,-1,.005,2)
   const inspectionCamera = new THREE.PerspectiveCamera()
   let camera = parallelCamera
+  const boxLimits = new THREE.Box3()
   const foreshortening = new THREE.Matrix4()
   const fit = new THREE.Matrix4()
   const device = new URL('../assets/avtoslalom.glb?v=5', import.meta.url).href
@@ -62,6 +64,8 @@ export async function createScene(canvas,finish) {
   const bounds = new THREE.Box3().setFromObject(model,true)
   const rotatedBounds = bounds.clone()
   model.position.z = -bounds.min.z
+  // Every camera looks at this point, and inspected things turn about it.
+  const pivot = model.position.clone()
   model.traverse(item => {
     if (item.isMesh) item.castShadow = item.receiveShadow = true
   })
@@ -83,11 +87,20 @@ export async function createScene(canvas,finish) {
   const axis = new THREE.Vector3()
   const rotation = model.quaternion.clone()
   const turn = rotation.clone()
+  const tilted = rotation.clone()
   const reduced = matchMedia('(prefers-reduced-motion: reduce)')
   const box = new DeskBox({
     scene, renderer, invalidate, camera:()=>camera, uniforms:table.material.uniforms, reduced:()=>reduced.matches
   })
   let lift = 0, scale = 1, targetScale = 1
+  // The console and the box share the close look: 0 shows the console and
+  // 1 the box. The other one waits outside of the picture.
+  let subject = 'console', swap = 0, swapping = null
+  let carton = null, cartonRequest = 0, cartonPending = null
+  const lid = {amount:0,motion:null}
+  const boxRotation = model.quaternion.clone()
+  const boxView = new THREE.Vector3(), centre = new THREE.Vector3()
+  const placed = model.quaternion.clone().setFromAxisAngle(new THREE.Vector3(0,0,1),place.angle)
   let focus = 0, aspect = 1, flight = null, paused = false
   let request = 0, lastDraw = -Infinity, dirty = true
   const atTable = () => focus===0 && !flight && !paused && !document.hidden
@@ -101,17 +114,37 @@ export async function createScene(canvas,finish) {
     schedule()
   }
   function updateFlight(now) {
-    const {from,fromLift,target,start,duration,done} = flight
+    const {from,fromLift,fromSwap,toSwap,fromLid,target,start,duration,done} = flight
     const t = reduced.matches ? 1 : THREE.MathUtils.clamp((now-start)/duration,0,1)
     const progress = t*t*t*(10+t*(6*t-15))
     focus = THREE.MathUtils.lerp(from,target==='table' ? 0 : 1,progress)
     lift = THREE.MathUtils.lerp(fromLift,target==='inspect' ? 1 : 0,progress)
+    swap = THREE.MathUtils.lerp(fromSwap,toSwap,progress)
+    if (target!=='inspect') lid.amount = fromLid*Math.max(0,1-1.6*progress)
     if (fromLift || lift) renderer.shadowMap.needsUpdate = true
     if (t<1) return
     flight = null
     if (target==='close' || reduced.matches) orbit.reset()
     if (target==='table' && !reduced.matches) orbit.release(now)
+    if (target!=='inspect') releaseBox()
     done()
+  }
+  // Bring the other thing into the picture and move the lid.
+  function updateInspection(now) {
+    if (swapping) {
+      const t = reduced.matches ? 1 : Math.min(1,(now-swapping.start)/560)
+      swap = THREE.MathUtils.lerp(swapping.from,swapping.to,t*t*(3-2*t))
+      if (t===1) swapping = null
+      renderer.shadowMap.needsUpdate = true
+    }
+    if (lid.motion) {
+      const {from,to,start,turnFrom} = lid.motion
+      const t = reduced.matches ? 1 : Math.min(1,(now-start)/(1600*Math.abs(to-from)))
+      lid.amount = THREE.MathUtils.lerp(from,to,t)
+      if (turnFrom) boxRotation.slerpQuaternions(turnFrom,openView(turn),THREE.MathUtils.smoothstep(t,0,.4))
+      if (t===1) lid.motion = null
+      renderer.shadowMap.needsUpdate = true
+    }
   }
   function draw(now) {
     request = 0
@@ -124,6 +157,7 @@ export async function createScene(canvas,finish) {
     dirty = false
     const dt = Math.min(.05,(now-lastDraw)/1000)
     lastDraw = now
+    updateInspection(now)
     if (flight) {
       updateFlight(now)
     } else if (atTable()) {
@@ -134,11 +168,38 @@ export async function createScene(canvas,finish) {
     }
     pose()
     // Only the desk view shows the box, so nothing distracts from the game.
-    const entering = box.update(dt,1-THREE.MathUtils.smoothstep(focus,.55,1))
+    const resting = 1-THREE.MathUtils.smoothstep(focus,.55,1)
+    const entering = swap ? box.update(dt,0,1-THREE.MathUtils.smoothstep(lift,0,.3)) : box.update(dt,resting)
     renderer.render(scene,camera)
-    if (flight || (entering && focus<1) || scale!==targetScale || (atTable() && !orbit.held && !reduced.matches)) schedule()
+    if (flight || swapping || lid.motion || (entering && focus<1) || scale!==targetScale || (atTable() && !orbit.held && !reduced.matches)) schedule()
+  }
+  // Height of the picture that fits a turned object above the hint.
+  function fitted(limits,quaternion,distance,perspective,width) {
+    // Project the corners onto the pivot plane by dividing by 1 - z/d.
+    foreshortening.elements[11] = perspective ? -1/distance : 0
+    fit.makeRotationFromQuaternion(quaternion).premultiply(foreshortening)
+    rotatedBounds.copy(limits).applyMatrix4(fit)
+    // Fit the taller half before applying the user's zoom.
+    const span = 2*Math.max(rotatedBounds.max.y,-rotatedBounds.min.y)
+    return Math.max(.11,width/aspect,span/.78)
+  }
+  // The box travels between its place on the desk and the pivot. It rises on
+  // the way so that it passes above the console.
+  function poseBox(aside) {
+    if (!carton) return
+    carton.model.visible = swap>0
+    if (!swap) return
+    carton.light(THREE.MathUtils.lerp(brightness,1,focus))
+    const {model:held,bounds:limits,closed} = carton
+    held.quaternion.copy(placed).slerp(boxRotation,focus)
+    limits.getCenter(centre).applyQuaternion(held.quaternion)
+    held.position.set(place.x,place.y,-closed.min.z).lerp(centre.negate().add(pivot),focus)
+    held.position.x -= aside*(1-swap)
+    held.position.z += .05*Math.sin(Math.PI*focus)
   }
   function pose() {
+    // The framing below depends on how far the lid sticks out.
+    if (swap) carton?.open(lid.amount)
     // Straighten large turns before zooming in, so a sideways case still
     // fits the viewport if the user clicks during a spring return.
     const zoom = THREE.MathUtils.lerp(focus,focus*focus,Math.min(1,Math.abs(orbit.yaw)))
@@ -151,9 +212,9 @@ export async function createScene(canvas,finish) {
     const distance = turnProgress ? .38/Math.max(.01,turnProgress) : .31 - .13*zoom
     const x = Math.sin(yaw), y = -Math.cos(yaw)
     camera.position.set(x*Math.sin(tilt),y*Math.sin(tilt),Math.cos(tilt))
-      .multiplyScalar(distance).add(model.position)
+      .multiplyScalar(distance).add(pivot)
     camera.up.set(-x*Math.cos(tilt),-y*Math.cos(tilt),Math.sin(tilt))
-    camera.lookAt(model.position)
+    camera.lookAt(pivot)
     camera.translateX(orbit.x*(1-focus))
     camera.translateY(orbit.y*(1-focus))
     const overview = Math.max(.142, .151/aspect)
@@ -164,22 +225,29 @@ export async function createScene(canvas,finish) {
     model.quaternion.identity().slerp(rotation,turnProgress)
     let height = THREE.MathUtils.lerp(overview,close,zoom)
     if (lift) {
-      // Project the corners onto the pivot plane by dividing by 1 - z/d.
-      foreshortening.elements[11] = turnProgress ? -1/distance : 0
-      fit.makeRotationFromQuaternion(model.quaternion).premultiply(foreshortening)
-      rotatedBounds.copy(bounds).applyMatrix4(fit)
-      // Fit the taller half above the hint before applying the user's zoom.
-      const span = 2*Math.max(rotatedBounds.max.y,-rotatedBounds.min.y)
-      const inspection = Math.max(.11,.144/aspect,span/.78)/scale
-      height += (inspection-close)*lift
+      let inspection = fitted(bounds,model.quaternion,distance,turnProgress,.144)
+      if (swap && carton) {
+        carton.bounds.getCenter(centre)
+        boxLimits.copy(carton.bounds).translate(centre.negate())
+        const width = THREE.MathUtils.lerp(.152,.19,lid.amount)
+        inspection = THREE.MathUtils.lerp(inspection,
+          fitted(boxLimits,boxRotation,distance,turnProgress,width),swap)
+      }
+      height += (inspection/scale-close)*lift
     }
+    // Far enough to clear the picture sideways at any window shape.
+    const aside = height*aspect/2+.1
+    const gone = swap*THREE.MathUtils.smoothstep(lift,.4,1)
+    model.position.x = pivot.x+aside*gone
+    model.visible = gone<1
+    poseBox(aside)
     const half = height/2
     if (turnProgress) {
       // Match the framing at the pivot. Zoom changes only the field of view.
       camera.fov = THREE.MathUtils.radToDeg(2*Math.atan(half/distance))
       camera.aspect = aspect
-      camera.near = distance-.1
-      camera.far = distance+.1
+      camera.near = distance-.18
+      camera.far = distance+.18
     } else {
       Object.assign(camera,{top:half,bottom:-half,left:-half*aspect,right:half*aspect})
     }
@@ -199,21 +267,99 @@ export async function createScene(canvas,finish) {
   new ResizeObserver(resize).observe(canvas)
   const ray = new THREE.Raycaster()
   const pointer = new THREE.Vector2()
-  function hitsModel(event) {
+  // Tells what lies under the pointer on the desk.
+  function hit(event) {
     const rect = canvas.getBoundingClientRect()
     pointer.set(2*(event.clientX-rect.left)/rect.width-1,1-2*(event.clientY-rect.top)/rect.height)
     ray.setFromCamera(pointer,camera)
-    return ray.intersectObject(model,true).length > 0
+    if (ray.intersectObject(model,true).length) return 'console'
+    return box.hit(ray.ray) ? 'box' : null
   }
-  function fly(target,done) {
+  // Show the front and the end that opens.
+  function openView(quaternion) {
+    quaternion.setFromAxisAngle(axis.set(1,0,0),.2)
+    return quaternion.multiply(tilted.setFromAxisAngle(axis.set(0,1,0),-.62))
+  }
+  // An open box needs a wider lit area for its flaps.
+  function choose(kind) {
+    subject = kind
+    const reach = kind==='box' ? .105 : .075
+    Object.assign(daylight.shadow.camera,{left:-reach,right:reach,top:reach,bottom:-reach})
+    daylight.shadow.camera.updateProjectionMatrix()
+  }
+  // Resolves to false when a later request has replaced this one.
+  async function prepareBox() {
+    const {kind} = box
+    if (carton?.kind===kind) return true
+    if (cartonPending===kind) return false
+    const request = ++cartonRequest
+    cartonPending = kind
+    let next = null
+    try {
+      next = await loadCarton(kind,{renderer,scene,camera:()=>camera})
+    } catch (error) {
+      if (request!==cartonRequest) return false
+      cartonPending = null
+      throw error
+    }
+    if (request!==cartonRequest) {
+      next.dispose()
+      return false
+    }
+    cartonPending = null
+    if (carton) scene.remove(carton.model)
+    carton?.dispose()
+    carton = next
+    carton.model.visible = false
+    scene.add(carton.model)
+    invalidate(true)
+    return true
+  }
+  function releaseBox() {
+    cartonRequest++
+    cartonPending = null
+    if (carton) scene.remove(carton.model)
+    carton?.dispose()
+    carton = null
+    swap = lid.amount = 0
+    lid.motion = swapping = null
+    choose('console')
+  }
+  // Exchange the console and the box without leaving the close look.
+  function present(kind) {
+    if (kind===subject) return
+    choose(kind)
+    if (kind==='box' && !swap) openView(boxRotation)
+    swapping = {from:swap,to:kind==='box' ? 1 : 0,start:performance.now()}
+    targetScale = 1
+    invalidate(true)
+  }
+  function openBox(open) {
+    const to = open ? 1 : 0
+    // Turn the box around if its opening end points away.
+    const hidden = open && boxView.set(1,0,0).applyQuaternion(boxRotation).z<.15
+    lid.motion = {from:lid.amount,to,start:performance.now(),turnFrom:hidden ? boxRotation.clone() : null}
+    invalidate(true)
+  }
+  function fly(target,done,kind='console') {
     // Freeze the current orbit through the flight, even mid-rebound.
     if (target==='inspect') {
       rotation.setFromAxisAngle(axis.set(-.8,.5,-.3).normalize(),.32)
+      openView(boxRotation)
       scale = 1
+      choose(kind)
+      swap = kind==='box' ? 1 : 0
     }
     targetScale = scale
-    const duration = target==='inspect' || lift ? 720 : 880 + 430*Math.abs(orbit.yaw)/Math.PI
-    flight = {from:focus,fromLift:lift,target,done,start:performance.now(),duration}
+    swapping = lid.motion = null
+    // The box returns to the desk by itself. The game always needs the console.
+    const toSwap = target==='close' ? 0 : Math.round(swap)
+    const inspection = lid.amount || swap ? 1000 : 720
+    const duration = target==='inspect' || lift ? inspection : 880 + 430*Math.abs(orbit.yaw)/Math.PI
+    flight = {
+      from:focus, fromLift:lift, fromSwap:swap, toSwap, fromLid:lid.amount,
+      target, done, start:performance.now(), duration
+    }
     invalidate()
   }
   // Apply turns around screen axes so dragging stays natural even upside down.
@@ -221,7 +367,9 @@ export async function createScene(canvas,finish) {
     const angle = Math.hypot(dx,dy)
     if (!angle) return
     turn.setFromAxisAngle(axis.set(dy,dx,0).normalize(),angle)
-    rotation.premultiply(turn).normalize()
+    if (subject==='box' && lid.motion) lid.motion.turnFrom = null
+    const turned = subject==='box' ? boxRotation : rotation
+    turned.premultiply(turn).normalize()
     invalidate(true)
   }
   function magnify(factor) {
@@ -235,6 +383,7 @@ export async function createScene(canvas,finish) {
   reduced.addEventListener('change',() => invalidate())
   return {
     model, variations, finish:chosen.name, box, get camera() { return camera },
-    invalidate, hitsModel, fly, orbit, atTable, pauseOrbit, rotate, magnify
+    invalidate, hit, fly, orbit, atTable, pauseOrbit, rotate, magnify,
+    prepareBox, releaseBox, present, openBox
   }
 }
