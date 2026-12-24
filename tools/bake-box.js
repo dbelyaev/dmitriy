@@ -272,7 +272,7 @@ try {
     const paper = full.gltf.materials.find(m=>m.name==='board').pbrMetallicRoughness
     if (card[kind]) {
       // The page colours the card itself, so that both prints can share a model.
-      const linear = [1,3,5].map(i=>parseInt(card[kind].slice(i,i+2),16)/255).map(x=>x<=.04045 ? x/12.92 : ((x+.055)/1.055)**2.4)
+      const linear = [1,3,5].map(i=>Number.parseInt(card[kind].slice(i,i+2),16)/255).map(x=>x<=.04045 ? x/12.92 : ((x+.055)/1.055)**2.4)
       assert.ok(linear.every((x,i)=>Math.abs(x-paper.baseColorFactor[i])<1e-4),kind+' card differs from src/carton.js')
       delete paper.baseColorFactor
       shapes.set(name,pack(full.gltf,full.binary))

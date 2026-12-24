@@ -1,5 +1,5 @@
 import { t, translate, setLanguage } from './i18n.js?v=9'
-import { createScene } from './scene.js?v=11'
+import { createScene } from './scene.js?v=12'
 import { boxes } from './box.js?v=5'
 import { connectDevice } from './device.js?v=6'
 import { createPiezo } from './audio.js'
@@ -361,8 +361,10 @@ async function main() {
     translate(choice)
     choice.onclick = async () => {
       const result = await chooseBox(kind)
+      // The message belongs to the latest choice only.
+      if (result==='replaced') return
       boxError.hidden = result!=='failed'
-      if (result!=='ready') return
+      if (result==='failed') return
       save('box',kind)
       finishes.close()
       showTools()

@@ -350,6 +350,25 @@ test.describe('Box on the table', () => {
     await expect(page.locator('#status')).toContainText('speed 1')
   })
 
+  test('An outdated choice does not hide the failure of the latest one', async ({page}) => {
+    let release
+    const held = new Promise(resolve => { release = resolve })
+    await page.addInitScript(() => localStorage.setItem('im23.box','none'))
+    await page.route('**/box-used.glb*',async route => { await held; await route.continue() })
+    await page.route('**/box-new.glb*',route=>route.fulfill({body:'broken'}))
+    await page.goto('/')
+    await button(page,'Appearance').click()
+    await button(page,'Red, used').click()
+    await button(page,'Red, new').click()
+    await expect(page.locator('#box-error')).toBeVisible()
+    const response = page.waitForResponse('**/box-used.glb*')
+    release()
+    await (await response).finished()
+    await page.waitForTimeout(500)
+    await expect(page.locator('#box-error')).toBeVisible()
+    await expect(chosen(page)).toHaveAttribute('data-variation','none')
+  })
+
   test('Every choice can be reached on small screens', async ({page}) => {
     await page.goto('/')
     for (const [width,height] of [[390,844],[844,390],[320,568],[1280,800]]) {
@@ -514,6 +533,28 @@ test.describe('Close look at the box', () => {
       await expect(button(page,'Open the game')).toBeVisible()
       // The artwork has another resolution. A box in the wrong place gives about 20.
       expect(await compare(page,'difference',landing,await corner())).toBeLessThan(3)
+    })
+
+    test('The box on the table fades out together with the desk', async ({page}) => {
+      await page.clock.install()
+      await page.addInitScript(() => sessionStorage.box && localStorage.setItem('im23.box',sessionStorage.box))
+      const halfway = async kind => {
+        await page.evaluate(name => { sessionStorage.box = name },kind)
+        await page.clock.resume()
+        await page.reload()
+        await expect(page.locator('canvas')).toHaveAttribute('data-box',kind)
+        await freezeClock(page)
+        for (let i=0;i<8;i++) await page.clock.runFor(50)
+        await page.locator('#inspect').click()
+        // The desk has just gone, but the camera is still on its way.
+        await page.clock.runFor(20)
+        await page.clock.fastForward(380)
+        await page.clock.runFor(20)
+        return (await page.screenshot({clip:{x:0,y:0,width:235,height:115}})).toString('base64')
+      }
+      await page.goto('/')
+      const empty = await halfway('none')
+      expect(await compare(page,'difference',empty,await halfway('used'))).toBeLessThan(1)
     })
 
     test('The lid opens again and again when a frame began before the click', async ({page}) => {

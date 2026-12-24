@@ -173,7 +173,9 @@ export async function createScene(canvas,finish) {
     pose()
     // Only the desk view shows the box, so nothing distracts from the game.
     const resting = 1-THREE.MathUtils.smoothstep(focus,.55,1)
-    const entering = swap ? box.update(dt,0,1-THREE.MathUtils.smoothstep(lift,0,.3)) : box.update(dt,resting)
+    // The box goes with the desk. The table fades the shadow by itself.
+    const desk = table.material.uniforms.opacity.value
+    const entering = swap ? box.update(dt,0,1-THREE.MathUtils.smoothstep(lift,0,.3)) : box.update(dt,resting*desk,resting)
     renderer.render(scene,camera)
     if (flight || swapping || lid.motion || (entering && focus<1) || scale!==targetScale || (atTable() && !orbit.held && !reduced.matches)) schedule()
   }
