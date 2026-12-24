@@ -1,223 +1,362 @@
-// UI text. Every language has the same keys and {placeholders}. The console is
-// printed in Russian, so other languages add the printed name of each key.
-export const strings = {
-  en: {
-    heading: 'Elektronika IM-23 Autoslalom (АВТОСЛАЛОМ)',
-    canvas: 'Autoslalom. Drag to turn the camera. Click the console or press Enter to get closer to the game.',
-    canvasInspect: 'Console inspection. Arrow keys turn, plus and minus zoom. Press Esc to exit.',
-    loading: 'Loading…',
-    error: 'Could not open the game. Check that your browser supports WebGL 2 and reload the page.',
-    noscript: 'Enable JavaScript to play.',
-    back: 'Back',
-    settings: 'Game settings',
-    finish: 'Console finish',
-    finishClose: 'Close finish picker',
-    finishTitle: 'Finish',
-    manualFinish: 'Press the palette to choose the case and the faceplate. The race is paused while you choose.',
-    'finish.original-light-grey': 'Light grey',
-    'finish.dark-grey': 'Dark grey',
-    'finish.red': 'Red',
-    'finish.ivory': 'Ivory',
-    'finish.silver': 'Silver',
-    'finish.gold': 'Gold',
-    'finish.bronze-dark-grey': 'Bronze',
-    'finish.autoslalom-rally-red': 'Rally',
-    inspect: 'Inspect the console',
-    inspectEnd: 'Stop inspecting',
-    mute: 'Turn sound off',
-    unmute: 'Turn sound on',
-    help: 'Instructions',
-    language: 'Language',
-    keypad: 'Console buttons',
-    gameA: 'Game A (игра А)',
-    gameB: 'Game B (игра Б)',
-    speedKey: 'Speed (СКОРОСТЬ)',
-    startKey: 'Start (ЗАПУСК)',
-    timeKey: 'Time (время)',
-    clockKey: 'Set the clock',
-    alarmKey: 'Set the alarm',
-    addHour: 'Add an hour',
-    addMinute: 'Add a minute',
-    approach: 'Open the game',
-    hintMouse: 'Drag to turn · Scroll to zoom',
-    hintTouch: 'One finger to turn · Two to zoom',
-    left: '← \u00a0 Left',
-    right: 'Right \u00a0 →',
-    close: 'Close instructions',
-    title: 'Autoslalom (АВТОСЛАЛОМ)',
-    manualCamera: 'Drag with a mouse or finger to turn the camera over the table. Click the console to get closer.',
-    manualInspect: 'The cube button lets you inspect the console from all sides and pauses the race. Turn it with a mouse, a finger or the arrow keys. Zoom with the scroll wheel, two fingers or the + and − keys. To return, press the cube again or press Esc.',
-    manualKeys: 'Use the console buttons with a mouse, by touch or with the Tab key. Press Enter or Space to activate the selected button. You score a point for every row you pass. You have three lives.',
-    manualModes: 'In Game A (игра А) one move is enough to avoid an obstacle. Game B (игра Б) sometimes needs two in a row.',
-    manualSpeed: 'Speed (СКОРОСТЬ) changes the starting pace from 1 to 16.',
-    space: 'Space',
-    manualStart: 'Hold Start (ЗАПУСК) to see the high score. Release it to start.',
-    manualSteer: 'The console buttons and the arrows below it move the car one lane.',
-    manualTime: 'Time (время) shows the local time of your device, including any manual adjustment. Press it again to return.',
-    manualSettings: 'The small buttons under the bell and the clock face set the alarm and the clock. The left arrow changes hours, the right one minutes. Start (ЗАПУСК) saves. Pressing the button under the bell again turns the alarm off.',
-    manualEsc: 'Move the camera back. The race continues when you return to the game.',
-    prizes: 'All lives are restored at 200, 500, 1000, 1200, 1500, 2200 and 2500 points. A new lap begins after 2999.',
-    ringing: 'Alarm {time} · Press any button on the console',
-    alarmLabel: 'Alarm',
-    clockLabel: 'Clock',
-    editing: '{label} {time} · ← hours · → minutes · Start (ЗАПУСК) saves',
-    showingTime: '{time} · Press Time (время) to return',
-    recordA: 'High score, Game A (игра А) · {score}',
-    recordB: 'High score, Game B (игра Б) · {score}',
-    off: 'Choose Game A (игра А) or Game B (игра Б)',
-    ready: '{game} · speed {speed} · Press Start (ЗАПУСК)',
-    grid: 'On your marks!',
-    starting: 'Get set!',
-    crash: 'Crash',
-    over: 'Game over · Score {score} · Start (ЗАПУСК) for a new game',
-    bonus: 'Bonus · All three lives restored',
-    lap: 'Lap complete · Score {score}'
+// UI text, one entry per message with every language side by side. The console
+// is printed in Russian, so other languages add the printed name of each key.
+const messages = {
+  heading: {
+    en: 'Elektronika IM-23 Autoslalom (АВТОСЛАЛОМ)',
+    nb: 'Elektronika IM-23 Autoslalom (АВТОСЛАЛОМ)',
+    ru: 'Электроника ИМ-23 «Автослалом»'
   },
-  nb: {
-    heading: 'Elektronika IM-23 Autoslalom (АВТОСЛАЛОМ)',
-    canvas: 'Autoslalom. Dra for å snu kameraet. Klikk på konsollen eller trykk Enter for å komme nærmere spillet.',
-    canvasInspect: 'Undersøkelse av konsollen. Piltastene snur, pluss og minus zoomer. Trykk Esc for å avslutte.',
-    loading: 'Laster…',
-    error: 'Kunne ikke åpne spillet. Sjekk at nettleseren støtter WebGL 2, og last siden på nytt.',
-    noscript: 'Slå på JavaScript for å spille.',
-    back: 'Tilbake',
-    settings: 'Spillinnstillinger',
-    finish: 'Utseende på konsollen',
-    finishClose: 'Lukk valg av utseende',
-    finishTitle: 'Utseende',
-    manualFinish: 'Trykk på paletten for å velge kabinett og frontplate. Løpet står på pause mens du velger.',
-    'finish.original-light-grey': 'Lys grå',
-    'finish.dark-grey': 'Mørk grå',
-    'finish.red': 'Rød',
-    'finish.ivory': 'Elfenben',
-    'finish.silver': 'Sølv',
-    'finish.gold': 'Gull',
-    'finish.bronze-dark-grey': 'Bronse',
-    'finish.autoslalom-rally-red': 'Rally',
-    inspect: 'Undersøk konsollen',
-    inspectEnd: 'Avslutt undersøkelsen',
-    mute: 'Slå av lyden',
-    unmute: 'Slå på lyden',
-    help: 'Instruksjoner',
-    language: 'Språk',
-    keypad: 'Knapper på konsollen',
-    gameA: 'Spill A (игра А)',
-    gameB: 'Spill B (игра Б)',
-    speedKey: 'Fart (СКОРОСТЬ)',
-    startKey: 'Start (ЗАПУСК)',
-    timeKey: 'Tid (время)',
-    clockKey: 'Still klokken',
-    alarmKey: 'Still alarmen',
-    addHour: 'Legg til en time',
-    addMinute: 'Legg til et minutt',
-    approach: 'Åpne spillet',
-    hintMouse: 'Dra for å snu · Rull for å zoome',
-    hintTouch: 'Én finger snur · To fingre zoomer',
-    left: '← \u00a0 Venstre',
-    right: 'Høyre \u00a0 →',
-    close: 'Lukk instruksjonene',
-    title: 'Autoslalom (АВТОСЛАЛОМ)',
-    manualCamera: 'Dra med musen eller fingeren for å snu kameraet over bordet. Klikk på konsollen for å komme nærmere.',
-    manualInspect: 'Kubeknappen lar deg undersøke konsollen fra alle sider og setter løpet på pause. Snu den med musen, fingeren eller piltastene. Zoom med rullehjulet, to fingre eller tastene + og −. Trykk på kuben igjen eller på Esc for å gå tilbake.',
-    manualKeys: 'Bruk knappene på konsollen med musen, ved berøring eller med Tab-tasten. Trykk Enter eller mellomrom for å aktivere den valgte knappen. Du får ett poeng for hver rad du passerer. Du har tre liv.',
-    manualModes: 'I Spill A (игра А) holder det med ett trykk for å unngå et hinder. I Spill B (игра Б) trengs det noen ganger to på rad.',
-    manualSpeed: 'Fart (СКОРОСТЬ) endrer starttempoet fra 1 til 16.',
-    space: 'Mellomrom',
-    manualStart: 'Hold inne Start (ЗАПУСК) for å se rekorden. Slipp for å starte.',
-    manualSteer: 'Knappene på konsollen og pilene under den flytter bilen ett felt.',
-    manualTime: 'Tid (время) viser lokal tid på enheten, medregnet manuell justering. Trykk en gang til for å gå tilbake.',
-    manualSettings: 'De små knappene under bjellen og urskiven stiller alarmen og klokken. Venstre pil endrer timer, høyre pil minutter. Start (ЗАПУСК) lagrer. Et nytt trykk under bjellen slår av alarmen.',
-    manualEsc: 'Flytt kameraet tilbake. Løpet fortsetter når du går tilbake til spillet.',
-    prizes: 'Ved 200, 500, 1000, 1200, 1500, 2200 og 2500 poeng får du tilbake alle liv. Etter 2999 begynner en ny runde.',
-    ringing: 'Alarm {time} · Trykk på en knapp på konsollen',
-    alarmLabel: 'Alarm',
-    clockLabel: 'Klokke',
-    editing: '{label} {time} · ← timer · → minutter · Start (ЗАПУСК) lagrer',
-    showingTime: '{time} · Trykk på Tid (время) for å gå tilbake',
-    recordA: 'Rekord i Spill A (игра А) · {score}',
-    recordB: 'Rekord i Spill B (игра Б) · {score}',
-    off: 'Velg Spill A (игра А) eller Spill B (игра Б)',
-    ready: '{game} · fart {speed} · Trykk på Start (ЗАПУСК)',
-    grid: 'Klar!',
-    starting: 'Ferdig!',
-    crash: 'Kollisjon',
-    over: 'Spillet er over · Poeng: {score} · Start (ЗАПУСК) for nytt spill',
-    bonus: 'Bonus · Alle tre liv er tilbake',
-    lap: 'Runde fullført · Poeng: {score}'
+  canvas: {
+    en: 'Autoslalom. Drag to turn the camera. Click the console or press Enter to get closer to the game.',
+    nb: 'Autoslalom. Dra for å snu kameraet. Klikk på konsollen eller trykk Enter for å komme nærmere spillet.',
+    ru: 'Автослалом. Потяните, чтобы повернуть камеру. Нажмите на корпус или Enter, чтобы приблизить игру.'
   },
-  ru: {
-    heading: 'Электроника ИМ-23 «Автослалом»',
-    canvas: 'Автослалом. Потяните, чтобы повернуть камеру. Нажмите на корпус или Enter, чтобы приблизить игру.',
-    canvasInspect: 'Осмотр приставки. Стрелки поворачивают, плюс и минус меняют масштаб. Esc для выхода.',
-    loading: 'Загрузка…',
-    error: 'Не удалось открыть игру. Проверьте поддержку WebGL 2 и обновите страницу.',
-    noscript: 'Для игры включите JavaScript.',
-    back: 'Назад',
-    settings: 'Настройки игры',
-    finish: 'Оформление приставки',
-    finishClose: 'Закрыть выбор оформления',
-    finishTitle: 'Оформление',
-    manualFinish: 'Нажмите на палитру, чтобы выбрать корпус и лицевую панель. Во время выбора заезд приостановлен.',
-    'finish.original-light-grey': 'Светло-серая',
-    'finish.dark-grey': 'Тёмно-серая',
-    'finish.red': 'Красная',
-    'finish.ivory': 'Слоновая кость',
-    'finish.silver': 'Серебро',
-    'finish.gold': 'Золото',
-    'finish.bronze-dark-grey': 'Бронза',
-    'finish.autoslalom-rally-red': 'Ралли',
-    inspect: 'Осмотреть приставку',
-    inspectEnd: 'Завершить осмотр',
-    mute: 'Выключить звук',
-    unmute: 'Включить звук',
-    help: 'Инструкция',
-    language: 'Язык',
-    keypad: 'Кнопки на корпусе',
-    gameA: 'Игра А',
-    gameB: 'Игра Б',
-    speedKey: 'Скорость',
-    startKey: 'Запуск',
-    timeKey: 'Время',
-    clockKey: 'Настроить часы',
-    alarmKey: 'Настроить будильник',
-    addHour: 'Добавить час',
-    addMinute: 'Добавить минуту',
-    approach: 'Нажмите на игру',
-    hintMouse: 'Поворот мышью · Масштаб колёсиком',
-    hintTouch: 'Поворот одним пальцем · Масштаб двумя',
-    left: '← \u00a0 Влево',
-    right: 'Вправо \u00a0 →',
-    close: 'Закрыть инструкцию',
-    title: 'Автослалом',
-    manualCamera: 'Потяните мышью или пальцем, чтобы повернуть камеру над столом. Нажмите на корпус, чтобы приблизиться.',
-    manualInspect: 'Кнопка с кубом открывает осмотр со всех сторон и ставит заезд на паузу. Вращайте приставку мышью, пальцем или стрелками. Меняйте масштаб колёсиком, двумя пальцами или клавишами + и −. Чтобы вернуться, ещё раз нажмите на куб или нажмите Esc.',
-    manualKeys: 'Выбирайте кнопки на корпусе мышью, касанием или клавишей Tab. Нажмите Enter или пробел, чтобы активировать выбранную кнопку. За каждый пройденный ряд вы получаете очко. У вас три попытки.',
-    manualModes: 'В игре А для объезда хватит одного нажатия. В игре Б иногда нужны два подряд.',
-    manualSpeed: '«Скорость» меняет начальный темп от 1 до 16.',
-    space: 'Пробел',
-    manualStart: 'Удерживайте «Запуск», чтобы увидеть рекорд. Отпустите для старта.',
-    manualSteer: 'Кнопки на корпусе и стрелки под ним перестраивают болид на одну полосу.',
-    manualTime: '«Время» показывает местное время устройства с учётом ручной настройки. Нажмите ещё раз, чтобы вернуться.',
-    manualSettings: 'Маленькие кнопки под колокольчиком и циферблатом настраивают будильник и часы. Левая стрелка меняет часы, правая — минуты. «Запуск» сохраняет. Повторное нажатие под колокольчиком отключает будильник.',
-    manualEsc: 'Отдалите камеру. Заезд продолжится, когда вы вернётесь к игре.',
-    prizes: 'На 200, 500, 1000, 1200, 1500, 2200 и 2500 очках восстанавливаются все попытки. После 2999 начинается новый круг.',
-    ringing: 'Будильник {time} · Нажмите любую кнопку на корпусе',
-    alarmLabel: 'Будильник',
-    clockLabel: 'Часы',
-    editing: '{label} {time} · ← часы · → минуты · «Запуск» сохранит',
-    showingTime: '{time} · Нажмите «Время», чтобы вернуться',
-    recordA: 'Рекорд игры А · {score}',
-    recordB: 'Рекорд игры Б · {score}',
-    off: 'Выберите «Игру А» или «Игру Б»',
-    ready: '{game} · скорость {speed} · Нажмите «Запуск»',
-    grid: 'На старт!',
-    starting: 'Внимание!',
-    crash: 'Столкновение',
-    over: 'Игра окончена · Счёт {score} · «Запуск» для новой игры',
-    bonus: 'Бонус · Все три попытки восстановлены',
-    lap: 'Круг пройден · Счёт {score}'
+  canvasInspect: {
+    en: 'Console inspection. Arrow keys turn, plus and minus zoom. Press Esc to exit.',
+    nb: 'Undersøkelse av konsollen. Piltastene snur, pluss og minus zoomer. Trykk Esc for å avslutte.',
+    ru: 'Осмотр приставки. Стрелки поворачивают, плюс и минус меняют масштаб. Esc для выхода.'
+  },
+  loading: {
+    en: 'Loading…',
+    nb: 'Laster…',
+    ru: 'Загрузка…'
+  },
+  error: {
+    en: 'Could not open the game. Check that your browser supports WebGL 2 and reload the page.',
+    nb: 'Kunne ikke åpne spillet. Sjekk at nettleseren støtter WebGL 2, og last siden på nytt.',
+    ru: 'Не удалось открыть игру. Проверьте поддержку WebGL 2 и обновите страницу.'
+  },
+  noscript: {
+    en: 'Enable JavaScript to play.',
+    nb: 'Slå på JavaScript for å spille.',
+    ru: 'Для игры включите JavaScript.'
+  },
+  back: {
+    en: 'Back',
+    nb: 'Tilbake',
+    ru: 'Назад'
+  },
+  settings: {
+    en: 'Game settings',
+    nb: 'Spillinnstillinger',
+    ru: 'Настройки игры'
+  },
+  finish: {
+    en: 'Console finish',
+    nb: 'Utseende på konsollen',
+    ru: 'Оформление приставки'
+  },
+  finishClose: {
+    en: 'Close finish picker',
+    nb: 'Lukk valg av utseende',
+    ru: 'Закрыть выбор оформления'
+  },
+  finishTitle: {
+    en: 'Finish',
+    nb: 'Utseende',
+    ru: 'Оформление'
+  },
+  manualFinish: {
+    en: 'Press the palette to choose the case and the faceplate. The race is paused while you choose.',
+    nb: 'Trykk på paletten for å velge kabinett og frontplate. Løpet står på pause mens du velger.',
+    ru: 'Нажмите на палитру, чтобы выбрать корпус и лицевую панель. Во время выбора заезд приостановлен.'
+  },
+  'finish.original-light-grey': {
+    en: 'Light grey',
+    nb: 'Lys grå',
+    ru: 'Светло-серая'
+  },
+  'finish.dark-grey': {
+    en: 'Dark grey',
+    nb: 'Mørk grå',
+    ru: 'Тёмно-серая'
+  },
+  'finish.red': {
+    en: 'Red',
+    nb: 'Rød',
+    ru: 'Красная'
+  },
+  'finish.ivory': {
+    en: 'Ivory',
+    nb: 'Elfenben',
+    ru: 'Слоновая кость'
+  },
+  'finish.silver': {
+    en: 'Silver',
+    nb: 'Sølv',
+    ru: 'Серебро'
+  },
+  'finish.gold': {
+    en: 'Gold',
+    nb: 'Gull',
+    ru: 'Золото'
+  },
+  'finish.bronze-dark-grey': {
+    en: 'Bronze',
+    nb: 'Bronse',
+    ru: 'Бронза'
+  },
+  'finish.autoslalom-rally-red': {
+    en: 'Rally',
+    nb: 'Rally',
+    ru: 'Ралли'
+  },
+  inspect: {
+    en: 'Inspect the console',
+    nb: 'Undersøk konsollen',
+    ru: 'Осмотреть приставку'
+  },
+  inspectEnd: {
+    en: 'Stop inspecting',
+    nb: 'Avslutt undersøkelsen',
+    ru: 'Завершить осмотр'
+  },
+  mute: {
+    en: 'Turn sound off',
+    nb: 'Slå av lyden',
+    ru: 'Выключить звук'
+  },
+  unmute: {
+    en: 'Turn sound on',
+    nb: 'Slå på lyden',
+    ru: 'Включить звук'
+  },
+  help: {
+    en: 'Instructions',
+    nb: 'Instruksjoner',
+    ru: 'Инструкция'
+  },
+  language: {
+    en: 'Language',
+    nb: 'Språk',
+    ru: 'Язык'
+  },
+  keypad: {
+    en: 'Console buttons',
+    nb: 'Knapper på konsollen',
+    ru: 'Кнопки на корпусе'
+  },
+  gameA: {
+    en: 'Game A (игра А)',
+    nb: 'Spill A (игра А)',
+    ru: 'Игра А'
+  },
+  gameB: {
+    en: 'Game B (игра Б)',
+    nb: 'Spill B (игра Б)',
+    ru: 'Игра Б'
+  },
+  speedKey: {
+    en: 'Speed (СКОРОСТЬ)',
+    nb: 'Fart (СКОРОСТЬ)',
+    ru: 'Скорость'
+  },
+  startKey: {
+    en: 'Start (ЗАПУСК)',
+    nb: 'Start (ЗАПУСК)',
+    ru: 'Запуск'
+  },
+  timeKey: {
+    en: 'Time (время)',
+    nb: 'Tid (время)',
+    ru: 'Время'
+  },
+  clockKey: {
+    en: 'Set the clock',
+    nb: 'Still klokken',
+    ru: 'Настроить часы'
+  },
+  alarmKey: {
+    en: 'Set the alarm',
+    nb: 'Still alarmen',
+    ru: 'Настроить будильник'
+  },
+  addHour: {
+    en: 'Add an hour',
+    nb: 'Legg til en time',
+    ru: 'Добавить час'
+  },
+  addMinute: {
+    en: 'Add a minute',
+    nb: 'Legg til et minutt',
+    ru: 'Добавить минуту'
+  },
+  approach: {
+    en: 'Open the game',
+    nb: 'Åpne spillet',
+    ru: 'Нажмите на игру'
+  },
+  hintMouse: {
+    en: 'Drag to turn · Scroll to zoom',
+    nb: 'Dra for å snu · Rull for å zoome',
+    ru: 'Поворот мышью · Масштаб колёсиком'
+  },
+  hintTouch: {
+    en: 'One finger to turn · Two to zoom',
+    nb: 'Én finger snur · To fingre zoomer',
+    ru: 'Поворот одним пальцем · Масштаб двумя'
+  },
+  left: {
+    en: '← \u00a0 Left',
+    nb: '← \u00a0 Venstre',
+    ru: '← \u00a0 Влево'
+  },
+  right: {
+    en: 'Right \u00a0 →',
+    nb: 'Høyre \u00a0 →',
+    ru: 'Вправо \u00a0 →'
+  },
+  close: {
+    en: 'Close instructions',
+    nb: 'Lukk instruksjonene',
+    ru: 'Закрыть инструкцию'
+  },
+  title: {
+    en: 'Autoslalom (АВТОСЛАЛОМ)',
+    nb: 'Autoslalom (АВТОСЛАЛОМ)',
+    ru: 'Автослалом'
+  },
+  manualCamera: {
+    en: 'Drag with a mouse or finger to turn the camera over the table. Click the console to get closer.',
+    nb: 'Dra med musen eller fingeren for å snu kameraet over bordet. Klikk på konsollen for å komme nærmere.',
+    ru: 'Потяните мышью или пальцем, чтобы повернуть камеру над столом. Нажмите на корпус, чтобы приблизиться.'
+  },
+  manualInspect: {
+    en: 'The cube button lets you inspect the console from all sides and pauses the race. Turn it with a mouse, a finger or the arrow keys. Zoom with the scroll wheel, two fingers or the + and − keys. To return, press the cube again or press Esc.',
+    nb: 'Kubeknappen lar deg undersøke konsollen fra alle sider og setter løpet på pause. Snu den med musen, fingeren eller piltastene. Zoom med rullehjulet, to fingre eller tastene + og −. Trykk på kuben igjen eller på Esc for å gå tilbake.',
+    ru: 'Кнопка с кубом открывает осмотр со всех сторон и ставит заезд на паузу. Вращайте приставку мышью, пальцем или стрелками. Меняйте масштаб колёсиком, двумя пальцами или клавишами + и −. Чтобы вернуться, ещё раз нажмите на куб или нажмите Esc.'
+  },
+  manualKeys: {
+    en: 'Use the console buttons with a mouse, by touch or with the Tab key. Press Enter or Space to activate the selected button. You score a point for every row you pass. You have three lives.',
+    nb: 'Bruk knappene på konsollen med musen, ved berøring eller med Tab-tasten. Trykk Enter eller mellomrom for å aktivere den valgte knappen. Du får ett poeng for hver rad du passerer. Du har tre liv.',
+    ru: 'Выбирайте кнопки на корпусе мышью, касанием или клавишей Tab. Нажмите Enter или пробел, чтобы активировать выбранную кнопку. За каждый пройденный ряд вы получаете очко. У вас три попытки.'
+  },
+  manualModes: {
+    en: 'In Game A (игра А) one move is enough to avoid an obstacle. Game B (игра Б) sometimes needs two in a row.',
+    nb: 'I Spill A (игра А) holder det med ett trykk for å unngå et hinder. I Spill B (игра Б) trengs det noen ganger to på rad.',
+    ru: 'В игре А для объезда хватит одного нажатия. В игре Б иногда нужны два подряд.'
+  },
+  manualSpeed: {
+    en: 'Speed (СКОРОСТЬ) changes the starting pace from 1 to 16.',
+    nb: 'Fart (СКОРОСТЬ) endrer starttempoet fra 1 til 16.',
+    ru: '«Скорость» меняет начальный темп от 1 до 16.'
+  },
+  space: {
+    en: 'Space',
+    nb: 'Mellomrom',
+    ru: 'Пробел'
+  },
+  manualStart: {
+    en: 'Hold Start (ЗАПУСК) to see the high score. Release it to start.',
+    nb: 'Hold inne Start (ЗАПУСК) for å se rekorden. Slipp for å starte.',
+    ru: 'Удерживайте «Запуск», чтобы увидеть рекорд. Отпустите для старта.'
+  },
+  manualSteer: {
+    en: 'The console buttons and the arrows below it move the car one lane.',
+    nb: 'Knappene på konsollen og pilene under den flytter bilen ett felt.',
+    ru: 'Кнопки на корпусе и стрелки под ним перестраивают болид на одну полосу.'
+  },
+  manualTime: {
+    en: 'Time (время) shows the local time of your device, including any manual adjustment. Press it again to return.',
+    nb: 'Tid (время) viser lokal tid på enheten, medregnet manuell justering. Trykk en gang til for å gå tilbake.',
+    ru: '«Время» показывает местное время устройства с учётом ручной настройки. Нажмите ещё раз, чтобы вернуться.'
+  },
+  manualSettings: {
+    en: 'The small buttons under the bell and the clock face set the alarm and the clock. The left arrow changes hours, the right one minutes. Start (ЗАПУСК) saves. Pressing the button under the bell again turns the alarm off.',
+    nb: 'De små knappene under bjellen og urskiven stiller alarmen og klokken. Venstre pil endrer timer, høyre pil minutter. Start (ЗАПУСК) lagrer. Et nytt trykk under bjellen slår av alarmen.',
+    ru: 'Маленькие кнопки под колокольчиком и циферблатом настраивают будильник и часы. Левая стрелка меняет часы, правая — минуты. «Запуск» сохраняет. Повторное нажатие под колокольчиком отключает будильник.'
+  },
+  manualEsc: {
+    en: 'Move the camera back. The race continues when you return to the game.',
+    nb: 'Flytt kameraet tilbake. Løpet fortsetter når du går tilbake til spillet.',
+    ru: 'Отдалите камеру. Заезд продолжится, когда вы вернётесь к игре.'
+  },
+  prizes: {
+    en: 'All lives are restored at 200, 500, 1000, 1200, 1500, 2200 and 2500 points. A new lap begins after 2999.',
+    nb: 'Ved 200, 500, 1000, 1200, 1500, 2200 og 2500 poeng får du tilbake alle liv. Etter 2999 begynner en ny runde.',
+    ru: 'На 200, 500, 1000, 1200, 1500, 2200 и 2500 очках восстанавливаются все попытки. После 2999 начинается новый круг.'
+  },
+  ringing: {
+    en: 'Alarm {time} · Press any button on the console',
+    nb: 'Alarm {time} · Trykk på en knapp på konsollen',
+    ru: 'Будильник {time} · Нажмите любую кнопку на корпусе'
+  },
+  alarmLabel: {
+    en: 'Alarm',
+    nb: 'Alarm',
+    ru: 'Будильник'
+  },
+  clockLabel: {
+    en: 'Clock',
+    nb: 'Klokke',
+    ru: 'Часы'
+  },
+  editing: {
+    en: '{label} {time} · ← hours · → minutes · Start (ЗАПУСК) saves',
+    nb: '{label} {time} · ← timer · → minutter · Start (ЗАПУСК) lagrer',
+    ru: '{label} {time} · ← часы · → минуты · «Запуск» сохранит'
+  },
+  showingTime: {
+    en: '{time} · Press Time (время) to return',
+    nb: '{time} · Trykk på Tid (время) for å gå tilbake',
+    ru: '{time} · Нажмите «Время», чтобы вернуться'
+  },
+  recordA: {
+    en: 'High score, Game A (игра А) · {score}',
+    nb: 'Rekord i Spill A (игра А) · {score}',
+    ru: 'Рекорд игры А · {score}'
+  },
+  recordB: {
+    en: 'High score, Game B (игра Б) · {score}',
+    nb: 'Rekord i Spill B (игра Б) · {score}',
+    ru: 'Рекорд игры Б · {score}'
+  },
+  off: {
+    en: 'Choose Game A (игра А) or Game B (игра Б)',
+    nb: 'Velg Spill A (игра А) eller Spill B (игра Б)',
+    ru: 'Выберите «Игру А» или «Игру Б»'
+  },
+  ready: {
+    en: '{game} · speed {speed} · Press Start (ЗАПУСК)',
+    nb: '{game} · fart {speed} · Trykk på Start (ЗАПУСК)',
+    ru: '{game} · скорость {speed} · Нажмите «Запуск»'
+  },
+  grid: {
+    en: 'On your marks!',
+    nb: 'Klar!',
+    ru: 'На старт!'
+  },
+  starting: {
+    en: 'Get set!',
+    nb: 'Ferdig!',
+    ru: 'Внимание!'
+  },
+  crash: {
+    en: 'Crash',
+    nb: 'Kollisjon',
+    ru: 'Столкновение'
+  },
+  over: {
+    en: 'Game over · Score {score} · Start (ЗАПУСК) for a new game',
+    nb: 'Spillet er over · Poeng: {score} · Start (ЗАПУСК) for nytt spill',
+    ru: 'Игра окончена · Счёт {score} · «Запуск» для новой игры'
+  },
+  bonus: {
+    en: 'Bonus · All three lives restored',
+    nb: 'Bonus · Alle tre liv er tilbake',
+    ru: 'Бонус · Все три попытки восстановлены'
+  },
+  lap: {
+    en: 'Lap complete · Score {score}',
+    nb: 'Runde fullført · Poeng: {score}',
+    ru: 'Круг пройден · Счёт {score}'
   }
 }
+
+// The same text as one dictionary per language.
+export const strings = Object.fromEntries(['en','nb','ru'].map(code => [code,
+  Object.fromEntries(Object.entries(messages).map(([key,text]) => [key,text[code]]))
+]))
 
 // The saved choice wins, then the first supported browser language.
 export function pickLanguage(saved, preferred=[]) {
