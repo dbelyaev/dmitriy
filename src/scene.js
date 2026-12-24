@@ -144,6 +144,25 @@ export async function createScene(canvas,finish) {
   function elapsed(now,start,duration) {
     return reduced.matches || !duration ? 1 : THREE.MathUtils.clamp((now-start)/duration,0,1)
   }
+  // Take the held thing out of the picture, then bring in the waiting one.
+  function updateExchange(now) {
+    const {from,to,start} = exchange, t = elapsed(now,start,360)
+    away = THREE.MathUtils.lerp(from,to,to ? t*t*t : 1-(1-t)**3)
+    renderer.shadowMap.needsUpdate = true
+    if (t<1) return
+    exchange = null
+    if (!waiting) return
+    install(waiting)
+    waiting = null
+    exchange = {from:1,to:0,start:now}
+  }
+  function updateTurn(now) {
+    const t = elapsed(now,turning.start,520)
+    const angle = Math.PI*t*t*(3-2*t)
+    heldRotation.premultiply(turn.setFromAxisAngle(axis.set(0,1,0),angle-turning.done)).normalize()
+    turning.done = angle
+    if (t===1) turning = null
+  }
   // Bring the other thing into the picture and move the lid.
   function updateInspection(now) {
     if (swapping) {
@@ -152,26 +171,8 @@ export async function createScene(canvas,finish) {
       if (t===1) swapping = null
       renderer.shadowMap.needsUpdate = true
     }
-    if (exchange) {
-      const {from,to,start} = exchange, t = elapsed(now,start,360)
-      away = THREE.MathUtils.lerp(from,to,to ? t*t*t : 1-(1-t)**3)
-      if (t===1) {
-        exchange = null
-        if (waiting) {
-          install(waiting)
-          waiting = null
-          exchange = {from:1,to:0,start:now}
-        }
-      }
-      renderer.shadowMap.needsUpdate = true
-    }
-    if (turning) {
-      const t = elapsed(now,turning.start,520)
-      const angle = Math.PI*t*t*(3-2*t)
-      heldRotation.premultiply(turn.setFromAxisAngle(axis.set(0,1,0),angle-turning.done)).normalize()
-      turning.done = angle
-      if (t===1) turning = null
-    }
+    if (exchange) updateExchange(now)
+    if (turning) updateTurn(now)
     if (lid.motion) {
       const {from,to,start,turnFrom} = lid.motion
       const t = elapsed(now,start,1600*Math.abs(to-from))

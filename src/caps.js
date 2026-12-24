@@ -1,5 +1,5 @@
 import * as THREE from '../vendor/three.min.js?v=5'
-import { cap, capacity, designs, faceWidths, pickPile, placePile, shadeCaps } from './pile.js?v=1'
+import { cap, capacity, faceWidths, pickPile, placePile, shadeCaps } from './pile.js?v=1'
 
 // Quieter than the console, like the box.
 export const brightness = .55
@@ -202,4 +202,3 @@ export class DeskCaps {
     }
   }
 }
-export { designs }

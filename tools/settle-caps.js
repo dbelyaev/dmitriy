@@ -18,28 +18,43 @@ function supports(x,y,below) {
   return points
 }
 
+function* triples(points) {
+  for (let i=0;i<points.length;i++) for (let j=i+1;j<points.length;j++) for (let k=j+1;k<points.length;k++) {
+    yield [points[i],points[j],points[k]]
+  }
+}
+function planeThrough([p,q,r]) {
+  const det = (q[0]-p[0])*(r[1]-p[1])-(r[0]-p[0])*(q[1]-p[1])
+  if (Math.abs(det)<1e-6) return null
+  const a = ((q[2]-p[2])*(r[1]-p[1])-(r[2]-p[2])*(q[1]-p[1]))/det
+  const b = ((r[2]-p[2])*(q[0]-p[0])-(q[2]-p[2])*(r[0]-p[0]))/det
+  return {z:p[2]-a*p[0]-b*p[1],a,b}
+}
+// How far a point sticks out above a plane.
+const excess = ({z,a,b},[u,v,height]) => height-z-a*u-b*v
+function lowestPlane(points) {
+  let best = null
+  for (const three of triples(points)) {
+    const plane = planeThrough(three)
+    if (!plane || (best && plane.z>=best.z)) continue
+    if (points.every(point=>excess(plane,point)<=1e-7)) best = plane
+  }
+  return best
+}
+
 // A disc settles with its centre as low as the points under it allow. That is
 // the smallest z with z + a·u + b·v >= height at every point.
 export function settle(x,y,below) {
   const points = supports(x,y,below), active = [points[0],points[24],points[48]]
   for (let round=0;round<200;round++) {
-    let best = null
-    for (let i=0;i<active.length;i++) for (let j=i+1;j<active.length;j++) for (let k=j+1;k<active.length;k++) {
-      const [p,q,r] = [active[i],active[j],active[k]]
-      const det = (q[0]-p[0])*(r[1]-p[1])-(r[0]-p[0])*(q[1]-p[1])
-      if (Math.abs(det)<1e-6) continue
-      const a = ((q[2]-p[2])*(r[1]-p[1])-(r[2]-p[2])*(q[1]-p[1]))/det
-      const b = ((r[2]-p[2])*(q[0]-p[0])-(q[2]-p[2])*(r[0]-p[0]))/det
-      const z = p[2]-a*p[0]-b*p[1]
-      if (active.every(([u,v,h])=>z+a*u+b*v>=h-1e-7) && (!best || z<best.z)) best = {z,a,b}
-    }
-    if (!best) return null
+    const plane = lowestPlane(active)
+    if (!plane) return null
     let worst = 1e-5, missed = null
     for (const point of points) {
-      const depth = point[2]-best.z-best.a*point[0]-best.b*point[1]
+      const depth = excess(plane,point)
       if (depth>worst) { worst = depth; missed = point }
     }
-    if (!missed) return {x,y,...best}
+    if (!missed) return {x,y,...plane}
     active.push(missed)
   }
   return null
@@ -59,7 +74,7 @@ export function uncovered(discs,index) {
 // Repeatable random numbers.
 export function random(seed) {
   return () => {
-    seed = (seed+0x6d2b79f5)|0
+    seed = (seed+0x6d2b79f5)>>>0
     let t = Math.imul(seed^(seed>>>15),1|seed)
     t = (t+Math.imul(t^(t>>>7),61|t))^t
     return ((t^(t>>>14))>>>0)/2**32

@@ -183,7 +183,7 @@ async function main() {
   }
   function showTools() {
     tools.hidden = pose!=='inspect'
-    const offered = {console:true,box:view.box.kind!=='none',cap:view.caps.count>0}
+    const offered = {console:true,box:onDesk('box'),cap:onDesk('cap')}
     subjects.hidden = !offered.box && !offered.cap
     for (const choice of subjects.querySelectorAll('button')) {
       choice.hidden = !offered[choice.dataset.subject]
@@ -225,20 +225,22 @@ async function main() {
     if (failed) say(kind+'Error',5000)
     return failed ? 'failed' : 'ready'
   }
-  async function show(kind) {
-    if (!['table','inspect'].includes(pose)) return
-    if (kind==='box' ? view.box.kind==='none' : !view.caps.count) return
-    const result = await wait(kind,() => view.prepare(kind,capSlot))
-    if (result==='replaced') return
-    if (result==='failed') {
-      if (pose==='inspect' && subject===kind) present('console')
-    } else if (document.hidden || dialogOpen()) {
+  const onDesk = kind => kind==='box' ? view.box.kind!=='none' : view.caps.count>0
+  // Bring in what has just loaded, unless the visitor is looking elsewhere.
+  function bringIn(kind) {
+    if (document.hidden || dialogOpen()) {
       if (pose==='table') view.release()
-    } else {
-      if (kind==='cap') boxOpen = false
-      if (pose==='table') fly('inspect',kind)
-      else present(kind)
+      return
     }
+    if (kind==='cap') boxOpen = false
+    if (pose==='table') fly('inspect',kind)
+    else present(kind)
+  }
+  async function show(kind) {
+    if (!['table','inspect'].includes(pose) || !onDesk(kind)) return
+    const result = await wait(kind,() => view.prepare(kind,capSlot))
+    if (result==='ready') bringIn(kind)
+    else if (result==='failed' && pose==='inspect' && subject===kind) present('console')
   }
   // Another design prints on the same cap. The old one stays until it is ready.
   let wanted = null

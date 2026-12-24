@@ -82,7 +82,7 @@ const designs = gltf.extensions.KHR_materials_variants.variants.map(v=>Number(v.
 const jobs = designs.flatMap(id=>['front','back'].flatMap(side=>faceWidths.map(width=>({id,side,width}))))
 let total = 0
 async function work() {
-  for (let job;(job = jobs.shift());) await convert(job)
+  while (jobs.length) await convert(jobs.shift())
 }
 async function convert({id,side,width}) {
   const output = join(folder,`${id}-${side}-${width}.webp`)
