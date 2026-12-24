@@ -1,6 +1,6 @@
 import { t, translate, setLanguage } from './i18n.js?v=8'
-import { createScene } from './scene.js?v=8'
-import { boxes } from './box.js?v=2'
+import { createScene } from './scene.js?v=9'
+import { boxes } from './box.js?v=3'
 import { connectDevice } from './device.js?v=6'
 import { createPiezo } from './audio.js'
 import { Race } from './race.js'

@@ -56,6 +56,8 @@ export async function loadCarton(kind,{renderer,scene,camera}) {
     const open = amount => mixer.setTime(THREE.MathUtils.clamp(amount,0,.9999))
     const measure = amount => {
       open(amount)
+      // The lid comes before its bones in the file and would follow old ones.
+      model.updateMatrixWorld(true)
       return new THREE.Box3().setFromObject(model,true)
     }
     const opened = measure(1), closed = measure(0)
@@ -63,7 +65,7 @@ export async function loadCarton(kind,{renderer,scene,camera}) {
     renderer.initTexture(map)
     await renderer.compileAsync(model,camera(),scene)
     return {
-      kind, model, bounds, closed, dispose,
+      kind, model, bounds, dispose,
       open(amount) {
         open(amount)
         bounds.min.lerpVectors(closed.min,opened.min,amount)

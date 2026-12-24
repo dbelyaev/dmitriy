@@ -459,46 +459,79 @@ test.describe('Close look at the box', () => {
   test.describe('With motion', () => {
     test.use({reducedMotion:'no-preference'})
 
+    // Jump between the frames that matter instead of drawing them all.
+    const inspectBox = async page => {
+      await page.clock.install()
+      await page.goto('/')
+      await ready(page)
+      await freezeClock(page)
+      // The box fades in over a few frames, however long each one takes.
+      for (let i=0;i<8;i++) await page.clock.runFor(50)
+      await page.mouse.click(onDesk.x,onDesk.y)
+      await expect(async () => {
+        await page.clock.fastForward(1100)
+        await expect(button(page,'Open the box')).toBeVisible({timeout:100})
+      }).toPass()
+    }
+    // Decodes pictures inside of the page and measures their pixels.
+    const compare = (page,measure,...pictures) => page.evaluate(async ([kind,texts]) => {
+      const pixels = await Promise.all(texts.map(async text => {
+        const bytes = Uint8Array.from(atob(text),c=>c.charCodeAt(0))
+        const image = await createImageBitmap(new Blob([bytes]))
+        const context = new OffscreenCanvas(image.width,image.height).getContext('2d')
+        context.drawImage(image,0,0)
+        return context.getImageData(0,0,image.width,image.height).data
+      }))
+      if (kind==='difference') {
+        const [a,b] = pixels
+        return a.reduce((sum,value,k)=>sum+Math.abs(value-b[k]),0)/a.length
+      }
+      // The share of bare board without any print.
+      const [data] = pixels
+      let count = 0
+      for (let k=0;k<data.length;k+=4) {
+        const [r,g,b] = data.subarray(k,k+3)
+        if (r>110 && r-g<40 && g>b) count++
+      }
+      return count/(data.length/4)
+    },[measure,pictures])
+
+    test('The box lands exactly where it rests on the table', async ({page}) => {
+      await inspectBox(page)
+      await page.locator('#inspect').click()
+      const corner = async () => (await page.screenshot({clip:{x:0,y:0,width:470,height:230}})).toString('base64')
+      // The return takes a second. Compare its end with the resting box.
+      await page.clock.fastForward(985)
+      await expect(button(page,'Open the game')).toBeHidden()
+      const landing = await corner()
+      await page.clock.fastForward(60)
+      await expect(button(page,'Open the game')).toBeVisible()
+      // The artwork has another resolution. A box in the wrong place gives about 20.
+      expect(await compare(page,'difference',landing,await corner())).toBeLessThan(3)
+    })
+
     test('The lid opens again and again when a frame began before the click', async ({page}) => {
+      await inspectBox(page)
       // Frame timestamps can be older than the input handled just before them.
-      await page.addInitScript(() => {
+      await page.evaluate(() => {
         const request = window.requestAnimationFrame.bind(window)
         window.requestAnimationFrame = callback => request(now => callback(now-40))
       })
-      await page.goto('/')
-      await ready(page)
-      await page.mouse.click(onDesk.x,onDesk.y)
-      await expect(button(page,'Open the box')).toBeVisible()
-      // Compare settled pictures only.
-      const settled = async () => {
-        let last, next = await middle(page)
-        do {
-          last = next
-          await page.waitForTimeout(400)
-          next = await middle(page)
-        } while (next!==last)
-        return last
+      const toggle = async name => {
+        await button(page,name).click()
+        await page.clock.runFor(20)
+        await page.clock.fastForward(2000)
+        await page.clock.runFor(20)
       }
-      const shut = await settled()
-      await button(page,'Open the box').click()
-      const open = await settled()
-      // The end of the lid reaches this spot only when it is open.
-      const lid = () => page.locator('canvas').evaluate(async canvas => {
-        const gl = canvas.getContext('webgl2'), pixel = new Uint8Array(4)
-        canvas.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true}))
-        canvas.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowLeft',bubbles:true}))
-        await new Promise(requestAnimationFrame)
-        gl.readPixels(Math.round(canvas.width*.79),Math.round(canvas.height*.5),1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel)
-        return pixel[3]>0
-      })
-      expect(open).not.toBe(shut)
-      expect(await lid()).toBe(true)
-      await button(page,'Close the box').click()
-      await settled()
-      expect(await lid()).toBe(false)
-      await button(page,'Open the box').click()
-      await settled()
-      expect(await lid()).toBe(true)
+      // The inside of an open box adds bare board to the picture.
+      const board = async () => compare(page,'board',await middle(page))
+      const shut = await board()
+      for (let i=0;i<2;i++) {
+        await toggle('Open the box')
+        expect(await board()).toBeGreaterThan(shut+.05)
+        await toggle('Close the box')
+        expect(await board()).toBeCloseTo(shut,2)
+      }
     })
   })
 

@@ -51,6 +51,12 @@ export class DeskBox {
     uniforms.box.value = [place.x,place.y,Math.cos(place.angle),Math.sin(place.angle)]
   }
 
+  // Height of the resting model's origin. The complete box has an underside
+  // that this one lacks, so it cannot work out the same height by itself.
+  get height() {
+    return this.current?.model.position.z ?? 0
+  }
+
   get kind() {
     return this.current?.kind ?? 'none'
   }

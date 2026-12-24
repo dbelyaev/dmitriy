@@ -3,8 +3,8 @@ import { loadVariations } from './variations.js?v=5'
 import * as THREE from '../vendor/three.min.js?v=4'
 import { createTable } from './table.js?v=5'
 import { TableOrbit } from './orbit.js'
-import { DeskBox, brightness, place } from './box.js?v=2'
-import { loadCarton } from './carton.js?v=2'
+import { DeskBox, brightness, place } from './box.js?v=3'
+import { loadCarton } from './carton.js?v=3'
 
 function studio(renderer,polished=false) {
   const w = 512, h = 256
@@ -194,10 +194,10 @@ export async function createScene(canvas,finish) {
     carton.model.visible = swap>0
     if (!swap) return
     carton.light(THREE.MathUtils.lerp(brightness,1,focus))
-    const {model:held,bounds:limits,closed} = carton
+    const {model:held,bounds:limits} = carton
     held.quaternion.copy(placed).slerp(boxRotation,focus)
     limits.getCenter(centre).applyQuaternion(held.quaternion)
-    held.position.set(place.x,place.y,-closed.min.z).lerp(centre.negate().add(pivot),focus)
+    held.position.set(place.x,place.y,box.height).lerp(centre.negate().add(pivot),focus)
     held.position.x -= aside*(1-swap)
     held.position.z += .05*Math.sin(Math.PI*focus)
   }
