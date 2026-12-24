@@ -238,7 +238,7 @@ async function main() {
   for (const [index,variation] of view.variations.entries()) {
     const choice = document.createElement('button')
     choice.dataset.variation = variation.name
-    choice.dataset.i18n = choice.dataset.i18nLabel = 'finish.'+variation.name
+    choice.dataset.i18n = choice.dataset.i18nLabel = 'finish_'+variation.name.replaceAll('-','_')
     translate(choice)
     choice.setAttribute('aria-pressed',String(index===0))
     choice.style.setProperty('--position',100*index/(view.variations.length-1)+'%')

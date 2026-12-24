@@ -61,42 +61,42 @@ const messages = {
     nb: 'Trykk på paletten for å velge kabinett og frontplate. Løpet står på pause mens du velger.',
     ru: 'Нажмите на палитру, чтобы выбрать корпус и лицевую панель. Во время выбора заезд приостановлен.'
   },
-  'finish.original-light-grey': {
+  finish_original_light_grey: {
     en: 'Light grey',
     nb: 'Lys grå',
     ru: 'Светло-серая'
   },
-  'finish.dark-grey': {
+  finish_dark_grey: {
     en: 'Dark grey',
     nb: 'Mørk grå',
     ru: 'Тёмно-серая'
   },
-  'finish.red': {
+  finish_red: {
     en: 'Red',
     nb: 'Rød',
     ru: 'Красная'
   },
-  'finish.ivory': {
+  finish_ivory: {
     en: 'Ivory',
     nb: 'Elfenben',
     ru: 'Слоновая кость'
   },
-  'finish.silver': {
+  finish_silver: {
     en: 'Silver',
     nb: 'Sølv',
     ru: 'Серебро'
   },
-  'finish.gold': {
+  finish_gold: {
     en: 'Gold',
     nb: 'Gull',
     ru: 'Золото'
   },
-  'finish.bronze-dark-grey': {
+  finish_bronze_dark_grey: {
     en: 'Bronze',
     nb: 'Bronse',
     ru: 'Бронза'
   },
-  'finish.autoslalom-rally-red': {
+  finish_autoslalom_rally_red: {
     en: 'Rally',
     nb: 'Rally',
     ru: 'Ралли'

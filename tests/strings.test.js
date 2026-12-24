@@ -58,8 +58,9 @@ test('Every console finish in the model has a name', async () => {
   const bytes = await readFile(new URL('../assets/avtoslalom.glb',import.meta.url))
   const gltf = JSON.parse(bytes.toString('utf8',20,20+bytes.readUInt32LE(12)))
   for (const {name,extras} of gltf.extensions.KHR_materials_variants.variants) {
-    assert.ok(Object.hasOwn(strings.en,'finish.'+name),name)
-    assert.equal(strings.ru['finish.'+name],extras.label,name)
+    const key = 'finish_'+name.replaceAll('-','_')
+    assert.ok(Object.hasOwn(strings.en,key),name)
+    assert.equal(strings.ru[key],extras.label,name)
   }
 })
 
