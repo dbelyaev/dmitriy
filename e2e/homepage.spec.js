@@ -364,15 +364,16 @@ test.describe('Box on the table', () => {
 })
 
 test.describe('Close look at the box', () => {
-  test.use({locale:'en',reducedMotion:'reduce',viewport:{width:1280,height:800}})
+  // A small window keeps software rendering quick on CI runners.
+  test.use({locale:'en',reducedMotion:'reduce',viewport:{width:640,height:400},screen:{width:1280,height:800}})
   const ready = page => expect(page.locator('canvas')).toHaveAttribute('data-box',/used|new/)
-  const onDesk = {x:230,y:150}
+  const onDesk = {x:115,y:75}
   const loads = page => {
     const list = []
     page.on('request',r=>{ if (/\/carton-[\w-]+\.(glb|webp)/.test(r.url())) list.push(r.url().match(/carton-([\w-]+\.\w+)/)[1]) })
     return list
   }
-  const middle = async page => (await page.screenshot({clip:{x:300,y:180,width:700,height:440}})).toString('base64')
+  const middle = async page => (await page.screenshot({clip:{x:150,y:90,width:350,height:220}})).toString('base64')
 
   test('Clicking the box opens the close look, dragging it only turns the camera', async ({page}) => {
     const requests = loads(page)
@@ -380,7 +381,7 @@ test.describe('Close look at the box', () => {
     await ready(page)
     await page.mouse.move(onDesk.x,onDesk.y)
     await page.mouse.down()
-    await page.mouse.move(onDesk.x+120,onDesk.y)
+    await page.mouse.move(onDesk.x+60,onDesk.y)
     await page.mouse.move(onDesk.x,onDesk.y)
     await page.mouse.up()
     await expect(button(page,'Open the game')).toBeVisible()
@@ -499,7 +500,7 @@ test.describe('Close look at the box', () => {
     test('The box lands exactly where it rests on the table', async ({page}) => {
       await inspectBox(page)
       await page.locator('#inspect').click()
-      const corner = async () => (await page.screenshot({clip:{x:0,y:0,width:470,height:230}})).toString('base64')
+      const corner = async () => (await page.screenshot({clip:{x:0,y:0,width:235,height:115}})).toString('base64')
       // The return takes a second. Compare its end with the resting box.
       await page.clock.fastForward(985)
       await expect(button(page,'Open the game')).toBeHidden()
@@ -601,25 +602,25 @@ test.describe('Close look at the box', () => {
     await expect(button(page,'Open the box')).toBeVisible()
   })
 
-  for (const locale of ['en','nb','ru']) {
-    test.describe(locale, () => {
-      test.use({locale})
-      test('The controls fit small screens in '+locale, async ({page}) => {
-        await page.goto('/')
-        await ready(page)
-        await page.mouse.click(onDesk.x,onDesk.y)
-        await expect(page.locator('#open-box')).toBeVisible()
-        for (const [width,height] of [[390,844],[844,390],[320,568],[720,900],[1280,800]]) {
-          await page.setViewportSize({width,height})
-          const covered = await page.evaluate(() => [...document.querySelectorAll('#inspect-tools button, nav button')].filter(e => {
-            const {x,y,width:w,height:h} = e.getBoundingClientRect()
-            return [[x+3,y+h/2],[x+w-3,y+h/2],[x+w/2,y+h/2]].some(([a,b])=>!e.contains(document.elementFromPoint(a,b)))
-          }).map(e=>e.id || e.dataset.subject))
-          expect(covered,width+'×'+height).toEqual([])
-        }
-      })
-    })
-  }
+  test('The controls fit small screens in every language', async ({page}) => {
+    await page.goto('/')
+    await ready(page)
+    await page.mouse.click(onDesk.x,onDesk.y)
+    await expect(page.locator('#open-box')).toBeVisible()
+    for (const [width,height] of [[390,844],[844,390],[320,568],[720,900],[1280,800]]) {
+      await page.setViewportSize({width,height})
+      for (const [language,label] of [['English','Open the box'],['Norsk bokmål','Åpne esken'],['Русский','Открыть коробку']]) {
+        await page.locator('#language').click()
+        await button(page,language).click()
+        await expect(page.locator('#open-box')).toHaveText(label)
+        const covered = await page.evaluate(() => [...document.querySelectorAll('#inspect-tools button, nav button')].filter(e => {
+          const {x,y,width:w,height:h} = e.getBoundingClientRect()
+          return [[x+3,y+h/2],[x+w-3,y+h/2],[x+w/2,y+h/2]].some(([a,b])=>!e.contains(document.elementFromPoint(a,b)))
+        }).map(e=>e.id || e.dataset.subject))
+        expect(covered,language+' at '+width+'×'+height).toEqual([])
+      }
+    }
+  })
 })
 
 test('The alarm setting controls the symbol below the digits while a mode is selected', async ({page}) => {
