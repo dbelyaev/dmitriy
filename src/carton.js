@@ -23,6 +23,7 @@ export async function loadCarton(kind,{renderer,scene,camera}) {
   const model = file.value?.scene, map = picture.value
   // The renderer's own shadow material is shared. It would hold on to the
   // artwork after the box is gone and upload it again.
+  // Shadows use a native depth texture, so the depth packing does not matter.
   const shade = new THREE.MeshDepthMaterial()
   const materials = new Set()
   model?.traverse(item => {
