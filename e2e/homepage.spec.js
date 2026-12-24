@@ -481,6 +481,8 @@ test.describe('Close look at the box', () => {
     const used = await middle(page)
     await button(page,'Appearance').click()
     await button(page,'Red, new').click()
+    // The box downloads after the dialog closes.
+    await expect(page.locator('#finishes')).toBeHidden()
     await expect(page.locator('#notice')).toBeHidden()
     await expect.poll(() => middle(page)).not.toBe(used)
     expect(requests).toContain('new.glb')
