@@ -456,6 +456,52 @@ test.describe('Close look at the box', () => {
     await expect(button(page,'Open the game')).toBeVisible()
   })
 
+  test.describe('With motion', () => {
+    test.use({reducedMotion:'no-preference'})
+
+    test('The lid opens again and again when a frame began before the click', async ({page}) => {
+      // Frame timestamps can be older than the input handled just before them.
+      await page.addInitScript(() => {
+        const request = window.requestAnimationFrame.bind(window)
+        window.requestAnimationFrame = callback => request(now => callback(now-40))
+      })
+      await page.goto('/')
+      await ready(page)
+      await page.mouse.click(onDesk.x,onDesk.y)
+      await expect(button(page,'Open the box')).toBeVisible()
+      // Compare settled pictures only.
+      const settled = async () => {
+        let last, next = await middle(page)
+        do {
+          last = next
+          await page.waitForTimeout(400)
+          next = await middle(page)
+        } while (next!==last)
+        return last
+      }
+      const shut = await settled()
+      await button(page,'Open the box').click()
+      const open = await settled()
+      // The end of the lid reaches this spot only when it is open.
+      const lid = () => page.locator('canvas').evaluate(async canvas => {
+        const gl = canvas.getContext('webgl2'), pixel = new Uint8Array(4)
+        canvas.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true}))
+        canvas.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowLeft',bubbles:true}))
+        await new Promise(requestAnimationFrame)
+        gl.readPixels(Math.round(canvas.width*.79),Math.round(canvas.height*.5),1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel)
+        return pixel[3]>0
+      })
+      expect(open).not.toBe(shut)
+      expect(await lid()).toBe(true)
+      await button(page,'Close the box').click()
+      await settled()
+      expect(await lid()).toBe(false)
+      await button(page,'Open the box').click()
+      await settled()
+      expect(await lid()).toBe(true)
+    })
+  })
+
   test('Every visit to the box gives its video memory back', async ({page}) => {
     await page.addInitScript(() => {
       const gl = WebGL2RenderingContext.prototype

@@ -4,7 +4,7 @@ import * as THREE from '../vendor/three.min.js?v=4'
 import { createTable } from './table.js?v=5'
 import { TableOrbit } from './orbit.js'
 import { DeskBox, brightness, place } from './box.js?v=2'
-import { loadCarton } from './carton.js'
+import { loadCarton } from './carton.js?v=2'
 
 function studio(renderer,polished=false) {
   const w = 512, h = 256
@@ -115,7 +115,7 @@ export async function createScene(canvas,finish) {
   }
   function updateFlight(now) {
     const {from,fromLift,fromSwap,toSwap,fromLid,target,start,duration,done} = flight
-    const t = reduced.matches ? 1 : THREE.MathUtils.clamp((now-start)/duration,0,1)
+    const t = elapsed(now,start,duration)
     const progress = t*t*t*(10+t*(6*t-15))
     focus = THREE.MathUtils.lerp(from,target==='table' ? 0 : 1,progress)
     lift = THREE.MathUtils.lerp(fromLift,target==='inspect' ? 1 : 0,progress)
@@ -129,17 +129,21 @@ export async function createScene(canvas,finish) {
     if (target!=='inspect') releaseBox()
     done()
   }
+  // A frame can carry an earlier time than the click that it follows.
+  function elapsed(now,start,duration) {
+    return reduced.matches || !duration ? 1 : THREE.MathUtils.clamp((now-start)/duration,0,1)
+  }
   // Bring the other thing into the picture and move the lid.
   function updateInspection(now) {
     if (swapping) {
-      const t = reduced.matches ? 1 : Math.min(1,(now-swapping.start)/560)
+      const t = elapsed(now,swapping.start,560)
       swap = THREE.MathUtils.lerp(swapping.from,swapping.to,t*t*(3-2*t))
       if (t===1) swapping = null
       renderer.shadowMap.needsUpdate = true
     }
     if (lid.motion) {
       const {from,to,start,turnFrom} = lid.motion
-      const t = reduced.matches ? 1 : Math.min(1,(now-start)/(1600*Math.abs(to-from)))
+      const t = elapsed(now,start,1600*Math.abs(to-from))
       lid.amount = THREE.MathUtils.lerp(from,to,t)
       if (turnFrom) boxRotation.slerpQuaternions(turnFrom,openView(turn),THREE.MathUtils.smoothstep(t,0,.4))
       if (t===1) lid.motion = null

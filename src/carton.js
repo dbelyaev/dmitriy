@@ -52,8 +52,8 @@ export async function loadCarton(kind,{renderer,scene,camera}) {
     const action = mixer.clipAction(file.value.animations[0])
     action.setLoop(THREE.LoopOnce)
     action.play()
-    // The clip lasts one second. Its very end would stop the action for good.
-    const open = amount => mixer.setTime(Math.min(amount,.9999))
+    // The clip lasts one second. Any time outside of it stops the action for good.
+    const open = amount => mixer.setTime(THREE.MathUtils.clamp(amount,0,.9999))
     const measure = amount => {
       open(amount)
       return new THREE.Box3().setFromObject(model,true)
