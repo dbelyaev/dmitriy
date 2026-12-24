@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ru">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -9,106 +9,116 @@
   <meta name="theme-color" content="#33180d">
   <title>dmitriy.io</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=5">
+  <link rel="stylesheet" href="style.css?v=6">
   <link rel="modulepreload" href="vendor/three.min.js?v=3">
-  <script type="module" src="src/main.js?v=5"></script>
+  <link rel="modulepreload" href="src/strings.js?v=6">
+  <script type="module" src="src/i18n.js?v=6"></script>
+  <script type="module" src="src/main.js?v=6"></script>
 </head>
 <body>
   <main>
-    <h1 class="sr-only">Электроника ИМ-23 «Автослалом»</h1>
-    <canvas aria-label="Автослалом. Потяните, чтобы повернуть камеру. Нажмите на корпус или Enter, чтобы приблизить игру."></canvas>
-    <output id="loading">Загрузка…</output>
-    <button id="back" aria-label="Назад" hidden>
+    <h1 class="sr-only" data-i18n="heading">Elektronika IM-23 Autoslalom (АВТОСЛАЛОМ)</h1>
+    <canvas aria-label="Autoslalom. Drag to turn the camera. Click the console or press Enter to get closer to the game." data-i18n-label="canvas"></canvas>
+    <output id="loading" data-i18n="loading">Loading…</output>
+    <button id="back" aria-label="Back" data-i18n-label="back" hidden>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>
-      <span>Назад</span>
+      <span data-i18n="back">Back</span>
     </button>
-    <nav hidden aria-label="Настройки игры">
-      <button id="finish" aria-label="Оформление приставки" title="Оформление приставки" aria-haspopup="dialog" aria-controls="finishes">
+    <nav hidden aria-label="Game settings" data-i18n-label="settings">
+      <button id="finish" aria-label="Console finish" data-i18n-label="finish" title="Console finish" data-i18n-title="finish" aria-haspopup="dialog" aria-controls="finishes">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M12 3a9 9 0 1 0 0 18h1a2 2 0 0 0 1.6-3.2 2 2 0 0 1 1.6-3.2h1.3c2.2 0 3.5-1.3 3.5-3.5C21 6.6 17 3 12 3Z"/>
           <g fill="currentColor" stroke="none"><circle cx="7" cy="13" r="1.4"/><circle cx="9" cy="8.5" r="1.4"/><circle cx="14" cy="7.5" r="1.4"/><circle cx="17" cy="11" r="1.4"/></g>
         </svg>
       </button>
-      <button id="inspect" aria-label="Осмотреть приставку" title="Осмотреть приставку" aria-pressed="false">
+      <button id="inspect" aria-label="Inspect the console" data-i18n-label="inspect" title="Inspect the console" data-i18n-title="inspect" aria-pressed="false">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="m12 2 9 5v10l-9 5-9-5V7Zm0 20V12L3 7m9 5 9-5"/>
         </svg>
       </button>
-      <button id="sound" aria-label="Выключить звук" title="Выключить звук">
+      <button id="sound" aria-label="Turn sound off" data-i18n-label="mute" title="Turn sound off" data-i18n-title="mute">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M3 9h4l5-4v14l-5-4H3Z"/>
           <path class="waves" d="M16 8.5a5 5 0 0 1 0 7M19 5.5a9 9 0 0 1 0 13"/>
           <path class="silent" d="m16 10 5 5m0-5-5 5"/>
         </svg>
       </button>
-      <button id="help" aria-label="Инструкция" title="Инструкция">
+      <button id="help" aria-label="Instructions" data-i18n-label="help" title="Instructions" data-i18n-title="help">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.7 8a4.3 4.3 0 1 1 7.4 3c-1.4 1.5-3.1 1.8-3.1 4M12 19.3v.3"/></svg>
+      </button>
+      <button id="language" aria-label="Language" data-i18n-label="language" title="Language" data-i18n-title="language" aria-haspopup="dialog">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM3 12h18M12 3c-5 5-5 13 0 18 5-5 5-13 0-18"/></svg>
       </button>
     </nav>
     <fieldset id="keypad" hidden>
-      <legend class="sr-only">Кнопки на корпусе</legend>
-      <button data-key="game_a" aria-label="Игра А" aria-keyshortcuts="A"></button>
-      <button data-key="game_b" aria-label="Игра Б" aria-keyshortcuts="B"></button>
-      <button data-key="speed" aria-label="Скорость" aria-keyshortcuts="S"></button>
-      <button data-key="start" aria-label="Запуск" aria-keyshortcuts="Space Enter"></button>
-      <button data-key="time" aria-label="Время" aria-keyshortcuts="T"></button>
-      <button data-key="clock" aria-label="Настроить часы" aria-keyshortcuts="C"></button>
-      <button data-key="alarm" aria-label="Настроить будильник" aria-keyshortcuts="H"></button>
+      <legend class="sr-only" data-i18n="keypad">Console buttons</legend>
+      <button data-key="game_a" aria-label="Game A (игра А)" data-i18n-label="gameA" aria-keyshortcuts="A"></button>
+      <button data-key="game_b" aria-label="Game B (игра Б)" data-i18n-label="gameB" aria-keyshortcuts="B"></button>
+      <button data-key="speed" aria-label="Speed (СКОРОСТЬ)" data-i18n-label="speedKey" aria-keyshortcuts="S"></button>
+      <button data-key="start" aria-label="Start (ЗАПУСК)" data-i18n-label="startKey" aria-keyshortcuts="Space Enter"></button>
+      <button data-key="time" aria-label="Time (время)" data-i18n-label="timeKey" aria-keyshortcuts="T"></button>
+      <button data-key="clock" aria-label="Set the clock" data-i18n-label="clockKey" aria-keyshortcuts="C"></button>
+      <button data-key="alarm" aria-label="Set the alarm" data-i18n-label="alarmKey" aria-keyshortcuts="H"></button>
       <div id="adjust" hidden>
-        <button data-key="left" aria-label="Добавить час" aria-keyshortcuts="ArrowLeft"></button>
-        <button data-key="right" aria-label="Добавить минуту" aria-keyshortcuts="ArrowRight"></button>
+        <button data-key="left" aria-label="Add an hour" data-i18n-label="addHour" aria-keyshortcuts="ArrowLeft"></button>
+        <button data-key="right" aria-label="Add a minute" data-i18n-label="addMinute" aria-keyshortcuts="ArrowRight"></button>
       </div>
     </fieldset>
     <div id="guide" hidden>
       <button id="approach">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3.5 20 13l-7 1.1L9.8 21Z"/></svg>
-        Нажмите на игру
+        <span data-i18n="approach">Open the game</span>
       </button>
       <div id="inspect-hint" hidden>
-        <span>Поворот мышью · Масштаб колёсиком</span>
-        <span>Поворот одним пальцем · Масштаб двумя</span>
+        <span data-i18n="hintMouse">Drag to turn · Scroll to zoom</span>
+        <span data-i18n="hintTouch">One finger to turn · Two to zoom</span>
       </div>
       <output id="status" aria-live="polite" aria-atomic="true" hidden></output>
       <div id="steering" hidden>
-        <button data-key="left">← &nbsp; Влево</button>
-        <button data-key="right">Вправо &nbsp; →</button>
+        <button data-key="left" data-i18n="left">← &nbsp; Left</button>
+        <button data-key="right" data-i18n="right">Right &nbsp; →</button>
       </div>
     </div>
-    <noscript>Для игры включите JavaScript.</noscript>
+    <noscript data-i18n="noscript">Enable JavaScript to play.</noscript>
   </main>
   <dialog id="finishes" aria-labelledby="finish-title">
-    <form method="dialog"><button aria-label="Закрыть выбор оформления">
+    <form method="dialog"><button aria-label="Close finish picker" data-i18n-label="finishClose">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
     </button></form>
-    <h2 id="finish-title">Оформление</h2>
+    <h2 id="finish-title" data-i18n="finishTitle">Finish</h2>
     <div id="choices"></div>
   </dialog>
   <dialog id="instructions" aria-labelledby="title">
-    <form method="dialog"><button aria-label="Закрыть инструкцию" autofocus>
+    <form method="dialog"><button aria-label="Close instructions" data-i18n-label="close" autofocus>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
     </button></form>
-    <h2 id="title">Автослалом</h2>
-    <p>Потяните мышью или пальцем, чтобы повернуть камеру над столом. Нажмите на корпус, чтобы приблизиться.</p>
-    <p>Нажмите на палитру, чтобы выбрать корпус и лицевую панель. Во время выбора заезд приостановлен.</p>
-    <p>Кнопка с кубом открывает осмотр со всех сторон и ставит заезд на паузу. Вращайте приставку мышью, пальцем или стрелками. Меняйте масштаб колёсиком, двумя пальцами или клавишами + и −. Чтобы вернуться, ещё раз нажмите на куб или нажмите Esc.</p>
-    <p>Выбирайте кнопки на корпусе мышью, касанием или клавишей Tab. Нажмите Enter или пробел, чтобы активировать выбранную кнопку. За каждый пройденный ряд вы получаете очко. У вас три попытки.</p>
+    <h2 id="title" data-i18n="title">Autoslalom (АВТОСЛАЛОМ)</h2>
+    <p data-i18n="manualCamera">Drag with a mouse or finger to turn the camera over the table. Click the console to get closer.</p>
+    <p data-i18n="manualFinish">Press the palette to choose the case and the faceplate. The race is paused while you choose.</p>
+    <p data-i18n="manualInspect">The cube button lets you inspect the console from all sides and pauses the race. Turn it with a mouse, a finger or the arrow keys. Zoom with the scroll wheel, two fingers or the + and − keys. To return, press the cube again or press Esc.</p>
+    <p data-i18n="manualKeys">Use the console buttons with a mouse, by touch or with the Tab key. Press Enter or Space to activate the selected button. You score a point for every row you pass. You have three lives.</p>
     <dl>
       <dt><kbd>A</kbd> <kbd>B</kbd></dt>
-      <dd>В игре А для объезда хватит одного нажатия. В игре Б иногда нужны два подряд.</dd>
+      <dd data-i18n="manualModes">In Game A (игра А) one move is enough to avoid an obstacle. Game B (игра Б) sometimes needs two in a row.</dd>
       <dt><kbd>S</kbd></dt>
-      <dd>«Скорость» меняет начальный темп от 1 до 16.</dd>
-      <dt><kbd>Пробел</kbd></dt>
-      <dd>Удерживайте «Запуск», чтобы увидеть рекорд. Отпустите для старта.</dd>
+      <dd data-i18n="manualSpeed">Speed (СКОРОСТЬ) changes the starting pace from 1 to 16.</dd>
+      <dt><kbd data-i18n="space">Space</kbd></dt>
+      <dd data-i18n="manualStart">Hold Start (ЗАПУСК) to see the high score. Release it to start.</dd>
       <dt><kbd>←</kbd> <kbd>→</kbd></dt>
-      <dd>Кнопки на корпусе и стрелки под ним перестраивают болид на одну полосу.</dd>
+      <dd data-i18n="manualSteer">The console buttons and the arrows below it move the car one lane.</dd>
       <dt><kbd>T</kbd></dt>
-      <dd>«Время» показывает местное время устройства с учётом ручной настройки. Нажмите ещё раз, чтобы вернуться.</dd>
+      <dd data-i18n="manualTime">Time (время) shows the local time of your device, including any manual adjustment. Press it again to return.</dd>
       <dt><kbd>H</kbd> <kbd>C</kbd></dt>
-      <dd>Маленькие кнопки под колокольчиком и циферблатом настраивают будильник и часы. Левая стрелка меняет часы, правая — минуты. «Запуск» сохраняет. Повторное нажатие под колокольчиком отключает будильник.</dd>
+      <dd data-i18n="manualSettings">The small buttons under the bell and the clock face set the alarm and the clock. The left arrow changes hours, the right one minutes. Start (ЗАПУСК) saves. Pressing the button under the bell again turns the alarm off.</dd>
       <dt><kbd>Esc</kbd></dt>
-      <dd>Отдалите камеру. Заезд продолжится, когда вы вернётесь к игре.</dd>
+      <dd data-i18n="manualEsc">Move the camera back. The race continues when you return to the game.</dd>
     </dl>
-    <p class="prizes">На 200, 500, 1000, 1200, 1500, 2200 и 2500 очках восстанавливаются все попытки. После 2999 начинается новый круг.</p>
+    <p class="prizes" data-i18n="prizes">All lives are restored at 200, 500, 1000, 1200, 1500, 2200 and 2500 points. A new lap begins after 2999.</p>
+  </dialog>
+  <dialog id="languages" aria-label="Language" data-i18n-label="language">
+    <button data-lang="en" lang="en">English</button>
+    <button data-lang="nb" lang="nb">Norsk bokmål</button>
+    <button data-lang="ru" lang="ru">Русский</button>
   </dialog>
 </body>
 </html>

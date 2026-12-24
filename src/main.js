@@ -1,3 +1,4 @@
+import { t, translate, setLanguage } from './i18n.js?v=6'
 import { createScene } from './scene.js?v=5'
 import { connectDevice } from './device.js?v=5'
 import { createPiezo } from './audio.js'
@@ -26,7 +27,7 @@ async function loadPiezo() {
     if (!response.ok) throw new Error('piezo.wav: HTTP ' + response.status)
     return await createPiezo(new Uint8Array(await response.arrayBuffer()))
   } catch (error) {
-    console.warn('Звук недоступен', error)
+    console.warn('Sound is unavailable', error)
     $('#sound').hidden = true
     return {unlock(){},play(){},silence(){}}
   }
@@ -37,12 +38,12 @@ async function main() {
   const [view,piezo] = await Promise.all([createScene(canvas),loadPiezo()])
   const finishes = $('#finishes')
   const instructions = $('#instructions')
-  const dialogOpen = () => finishes.open || instructions.open
+  const languages = $('#languages')
+  const dialogOpen = () => finishes.open || instructions.open || languages.open
   const guide = $('#guide')
   const approach = $('#approach')
   const inspect = $('#inspect')
   const inspectHint = $('#inspect-hint')
-  const canvasLabel = canvas.getAttribute('aria-label')
   const back = $('#back')
   const status = $('#status')
   const steering = $('#steering')
@@ -66,8 +67,8 @@ async function main() {
   }
   function soundIcon() {
     sound.classList.toggle('muted',muted)
-    sound.title = muted ? 'Включить звук' : 'Выключить звук'
-    sound.setAttribute('aria-label',sound.title)
+    sound.dataset.i18nTitle = sound.dataset.i18nLabel = muted ? 'unmute' : 'mute'
+    translate(sound)
   }
   function unlock() {
     if (!muted) piezo.unlock()
@@ -85,22 +86,28 @@ async function main() {
   }
 
   function hint(clock) {
-    if (watch.ringingUntil) return 'Будильник '+clock.time+' · Нажмите любую кнопку на корпусе'
+    if (watch.ringingUntil) return t('ringing',{time:clock.time})
     if (watch.editing) {
-      const label = watch.screen==='alarm' ? 'Будильник' : 'Часы'
-      return label+' '+clock.time+' · ← часы · → минуты · «Запуск» сохранит'
+      const label = watch.screen==='alarm' ? t('alarmLabel') : t('clockLabel')
+      return t('editing',{label,time:clock.time})
     }
-    if (watch.screen) return clock.time+' · Нажмите «Время», чтобы вернуться'
-    if (race.holding) return 'Рекорд игры '+(race.mode==='a'?'А':'Б')+' · '+race.best[race.mode]
+    if (watch.screen) return t('showingTime',{time:clock.time})
+    if (race.holding) {
+      const score = race.best[race.mode]
+      return race.mode==='a' ? t('recordA',{score}) : t('recordB',{score})
+    }
     switch (race.phase) {
-      case 'off': return 'Выберите «Игру А» или «Игру Б»'
-      case 'ready': return 'Игра '+(race.mode==='a'?'А':'Б')+' · скорость '+race.speed+' · Нажмите «Запуск»'
-      case 'grid': return 'На старт!'
-      case 'starting': return 'Внимание!'
-      case 'crash': return 'Столкновение'
-      case 'over': return 'Игра окончена · Счёт '+race.total+' · «Запуск» для новой игры'
-      case 'bonus': return 'Бонус · Все три попытки восстановлены'
-      case 'lap': return 'Круг пройден · Счёт '+race.total
+      case 'off': return t('off')
+      case 'ready': {
+        const game = race.mode==='a' ? t('gameA') : t('gameB')
+        return t('ready',{game,speed:race.speed})
+      }
+      case 'grid': return t('grid')
+      case 'starting': return t('starting')
+      case 'crash': return t('crash')
+      case 'over': return t('over',{score:race.total})
+      case 'bonus': return t('bonus')
+      case 'lap': return t('lap',{score:race.total})
       case 'racing': return ''
     }
   }
@@ -159,7 +166,8 @@ async function main() {
     pose = 'moving'
     back.hidden = guide.hidden = true
     inspect.setAttribute('aria-pressed',String(entering))
-    inspect.title = entering ? 'Завершить осмотр' : 'Осмотреть приставку'
+    inspect.dataset.i18nTitle = entering ? 'inspectEnd' : 'inspect'
+    translate(inspect)
     device.releaseAll()
     canvas.style.cursor = 'default'
     sync()
@@ -169,9 +177,8 @@ async function main() {
       approach.hidden = pose!=='table'
       inspectHint.hidden = !entering
       canvas.style.cursor = pose==='close' ? 'default' : 'grab'
-      canvas.setAttribute('aria-label',entering
-        ? 'Осмотр приставки. Стрелки поворачивают, плюс и минус меняют масштаб. Esc для выхода.'
-        : canvasLabel)
+      canvas.dataset.i18nLabel = entering ? 'canvasInspect' : 'canvas'
+      translate(canvas)
       guide.hidden = false
       sync()
       // With reduced motion the browser can still be focused on the hidden key.
@@ -199,7 +206,7 @@ async function main() {
   function connectDialog(trigger,dialog) {
     trigger.onclick = () => {
       dialog.showModal()
-      dialog.querySelector('[aria-pressed=true]')?.focus()
+      dialog.querySelector('[aria-pressed=true],[aria-current=true]')?.focus()
       view.pauseOrbit(true)
       device.releaseAll()
       sync()
@@ -218,14 +225,21 @@ async function main() {
   }
   connectDialog($('#help'),instructions)
   connectDialog($('#finish'),finishes)
+  connectDialog($('#language'),languages)
+  for (const option of languages.querySelectorAll('[data-lang]')) {
+    option.onclick = () => {
+      setLanguage(option.dataset.lang)
+      languages.close()
+    }
+  }
 
   // The GLB's first variant is also its fallback for ordinary glTF viewers.
   const choices = $('#choices')
   for (const [index,variation] of view.variations.entries()) {
     const choice = document.createElement('button')
     choice.dataset.variation = variation.name
-    choice.textContent = variation.label
-    choice.setAttribute('aria-label',variation.label)
+    choice.dataset.i18n = choice.dataset.i18nLabel = 'finish_'+variation.name.replaceAll('-','_')
+    translate(choice)
     choice.setAttribute('aria-pressed',String(index===0))
     choice.style.setProperty('--position',100*index/(view.variations.length-1)+'%')
     choice.onclick = () => {
@@ -268,5 +282,6 @@ try {
   await main()
 } catch (error) {
   console.error(error)
-  loading.textContent = 'Не удалось открыть игру. Проверьте поддержку WebGL 2 и обновите страницу.'
+  loading.dataset.i18n = 'error'
+  translate(loading)
 }

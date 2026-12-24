@@ -3,6 +3,10 @@ import { modelKeys } from '../tests/model-keys.js'
 
 const button = (page, name) => page.getByRole('button', {name, exact:true})
 
+// An installed clock still follows real time. Freeze it so the start grid
+// cannot run out while a slow machine works through the next steps.
+const freezeClock = async page => page.clock.pauseAt(await page.evaluate(() => Date.now())+1000)
+
 test.afterEach(async ({page}) => {
   expect(await page.pageErrors()).toEqual([])
   const errors = (await page.consoleMessages()).filter(message=>message.type()==='error')
@@ -120,6 +124,7 @@ test.describe('Touch-enabled browser', () => {
     await page.goto('/')
     await button(page,'Нажмите на игру').tap()
     await button(page,'Игра Б').tap()
+    await freezeClock(page)
     await button(page,'Запуск').tap()
     const status = page.locator('#status')
     await expect(status).toHaveText('На старт!')
@@ -127,6 +132,7 @@ test.describe('Touch-enabled browser', () => {
     const back = button(page,'Назад')
     await expect(back).toBeVisible()
     await inspect.tap()
+    await page.clock.runFor(100)
     await expect(page.locator('#inspect-hint')).toBeVisible()
     await expect(back).toBeHidden()
     await expect(button(page,'Игра Б')).toBeHidden()
@@ -134,6 +140,7 @@ test.describe('Touch-enabled browser', () => {
     await page.keyboard.press('+')
     await page.clock.fastForward(7000)
     await inspect.tap()
+    await page.clock.runFor(100)
     await expect(back).toBeVisible()
     await expect(status).toBeVisible()
     await expect(status).toHaveText('На старт!')
@@ -142,6 +149,7 @@ test.describe('Touch-enabled browser', () => {
     await button(page,'Время').tap()
     await expect(status).toContainText('«Время»')
     await back.tap()
+    await page.clock.runFor(100)
     await expect(button(page,'Нажмите на игру')).toBeVisible()
     await expect(back).toBeHidden()
   })
@@ -245,6 +253,7 @@ test.describe('Console finishes', () => {
     const palette = button(page,'Оформление приставки')
     await button(page,'Нажмите на игру').click()
     await button(page,'Игра А').click()
+    await freezeClock(page)
     await button(page,'Запуск').click()
     await palette.click()
     await page.clock.fastForward(7000)
@@ -253,6 +262,7 @@ test.describe('Console finishes', () => {
     await page.clock.fastForward(3300)
     await expect(page.locator('#status')).toHaveText('Внимание!')
     await button(page,'Осмотреть приставку').click()
+    await page.clock.runFor(100)
     await expect(page.locator('#inspect-hint')).toBeVisible()
     await palette.press('Enter')
     await expect(page.locator('#choices [data-variation="gold"]')).toBeFocused()
@@ -281,4 +291,65 @@ test('The alarm setting controls the symbol below the digits while a mode is sel
   await page.keyboard.press('t')
   await expect(page.locator('#status')).toContainText('Игра А')
   await expect.poll(async () => (await symbol()).equals(off)).toBe(true)
+})
+
+test.describe('Unsupported browser language', () => {
+  test.use({locale:'de-DE'})
+
+  test('English is the fallback and a chosen language persists', async ({page}) => {
+    await page.goto('/')
+    const html = page.locator('html')
+    await expect(button(page,'Open the game')).toBeVisible()
+    await expect(html).toHaveAttribute('lang','en')
+    await button(page,'Language').click()
+    await expect(button(page,'English')).toHaveAttribute('aria-current','true')
+    await button(page,'Norsk bokmål').click()
+    await expect(button(page,'Åpne spillet')).toBeVisible()
+    await expect(html).toHaveAttribute('lang','nb')
+    await page.reload()
+    await expect(button(page,'Åpne spillet')).toBeVisible()
+    await expect(html).toHaveAttribute('lang','nb')
+  })
+})
+
+test.describe('Norwegian browser', () => {
+  test.use({locale:'nb-NO', reducedMotion:'reduce'})
+
+  test('The language menu pauses the race and switches its status', async ({page}) => {
+    await page.clock.install()
+    await page.goto('/')
+    await button(page,'Åpne spillet').click()
+    await button(page,'Spill A (игра А)').click()
+    await freezeClock(page)
+    await button(page,'Start (ЗАПУСК)').click()
+    const status = page.locator('#status')
+    await expect(status).toHaveText('Klar!')
+
+    const menu = page.locator('#languages')
+    await button(page,'Språk').click()
+    await expect(menu).toBeVisible()
+    await page.clock.fastForward(7000)
+    await expect(status).toHaveText('Klar!')
+    await page.keyboard.press('Escape')
+    await expect(menu).toBeHidden()
+    await expect(button(page,'Tilbake')).toBeVisible()
+    await expect(status).toHaveText('Klar!')
+
+    await button(page,'Språk').click()
+    await button(page,'English').click()
+    await expect(status).toHaveText('On your marks!')
+    await button(page,'Console finish').click()
+    await button(page,'Gold').click()
+    await expect(page.locator('#finishes')).toBeHidden()
+
+    for (const [width,height] of [[1280,800],[390,844],[844,390],[320,568]]) {
+      await page.setViewportSize({width,height})
+      await expect(status).toBeInViewport({ratio:1})
+      await expect(button(page,'Back')).toBeInViewport({ratio:1})
+      await button(page,'Language').click()
+      await expect(menu).toBeInViewport({ratio:1})
+      await page.keyboard.press('Escape')
+      await expect(menu).toBeHidden()
+    }
+  })
 })
