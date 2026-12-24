@@ -130,6 +130,27 @@ test('Quick presses add up and only the last design appears', async ({page}) => 
   expect(new Set(seen)).toEqual(new Set([last]))
 })
 
+test('The number follows a design that arrives after another click', async ({page}) => {
+  const cap = (await open(page)).at(-1)
+  const after = step => String(designs[(designs.indexOf(cap.id)+step)%designs.length])
+  await page.mouse.click(cap.x,cap.y)
+  await expect(number(page)).toHaveText(String(cap.id))
+  const before = await middle(page)
+  let arrive
+  const held = new Promise(resolve=>{ arrive = resolve })
+  await page.route('**/assets/caps/*-768.webp*',async route => { await held; await route.continue() })
+  await button(page,'Next design').click()
+  await expect(page.locator('#notice')).toBeVisible()
+  await button(page,'Cap').click()
+  await expect(page.locator('#notice')).toBeHidden()
+  await expect(number(page)).toHaveText(String(cap.id))
+  arrive()
+  await expect(number(page)).toHaveText(after(1))
+  await expect.poll(() => middle(page)).not.toBe(before)
+  await button(page,'Next design').click()
+  await expect(number(page)).toHaveText(after(2))
+})
+
 test('A failed design keeps the old one and can be retried', async ({page}) => {
   const [cap] = (await open(page)).slice(-1)
   await page.mouse.click(cap.x,cap.y)

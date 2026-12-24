@@ -242,17 +242,21 @@ async function main() {
     if (result==='ready') bringIn(kind)
     else if (result==='failed' && pose==='inspect' && subject===kind) present('console')
   }
-  // Another design prints on the same cap. The old one stays until it is ready.
+  // Another design prints on the same cap. The old one stays until it is ready,
+  // even if the visitor has asked for something else in the meantime.
   let wanted = null
   async function changeCap(step) {
     const cap = view.held
     if (pose!=='inspect' || cap?.kind!=='cap') return
-    const from = designs.indexOf(heldLoad?.kind==='cap' && wanted!==null ? wanted : cap.design)
-    wanted = designs[(from+step+designs.length)%designs.length]
-    const result = await wait('cap',() => cap.change(wanted))
-    if (result==='replaced') return
-    wanted = null
-    showTools()
+    const from = designs.indexOf(wanted?.cap===cap ? wanted.id : cap.design)
+    const choice = wanted = {cap,id:designs[(from+step+designs.length)%designs.length]}
+    await wait('cap',async () => {
+      try {
+        if (await cap.change(choice.id)) showTools()
+      } finally {
+        if (wanted===choice) wanted = null
+      }
+    })
   }
 
   function fly(target,kind='console') {
