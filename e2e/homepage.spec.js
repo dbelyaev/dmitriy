@@ -218,12 +218,12 @@ test.describe('Touch-enabled browser', () => {
 test.describe('Console finishes', () => {
   test.use({reducedMotion:'reduce',hasTouch:true})
 
-  test('All finishes change the device in place and reload restores light grey', async ({page}) => {
+  test('All finishes change the device in place and reload keeps the last one', async ({page}) => {
     const requests = []
-    page.on('request',r=>{ if (r.url().includes('.glb')) requests.push(r.url()) })
+    page.on('request',r=>{ if (r.url().includes('/avtoslalom.glb')) requests.push(r.url()) })
     await page.setViewportSize({width:390,height:844})
     await page.goto('/')
-    const palette = button(page,'Оформление приставки')
+    const palette = button(page,'Оформление')
     const choices = page.locator('#choices button')
     const selected = page.locator('#choices [aria-pressed=true]')
     await expect(selected).toHaveAttribute('data-variation','original-light-grey')
@@ -244,13 +244,16 @@ test.describe('Console finishes', () => {
     expect(images.size).toBe(8)
     expect(requests).toHaveLength(1)
     await page.reload()
+    await expect(selected).toHaveAttribute('data-variation','autoslalom-rally-red')
+    await page.evaluate(() => localStorage.setItem('im23.finish','unknown'))
+    await page.reload()
     await expect(selected).toHaveAttribute('data-variation','original-light-grey')
   })
 
   test('Selection pauses the start grid and Escape leaves inspection active', async ({page}) => {
     await page.clock.install()
     await page.goto('/')
-    const palette = button(page,'Оформление приставки')
+    const palette = button(page,'Оформление')
     await button(page,'Нажмите на игру').click()
     await button(page,'Игра А').click()
     await freezeClock(page)
@@ -269,6 +272,94 @@ test.describe('Console finishes', () => {
     await page.keyboard.press('Escape')
     await expect(page.locator('#finishes')).toBeHidden()
     await expect(page.locator('#inspect-hint')).toBeVisible()
+  })
+})
+
+test.describe('Box on the table', () => {
+  test.use({locale:'en',reducedMotion:'reduce'})
+  const box = page => page.locator('canvas')
+  const chosen = page => page.locator('#boxes [aria-pressed=true]')
+  const choose = async (page,name) => {
+    await button(page,'Appearance').click()
+    await button(page,name).click()
+  }
+
+  test('Used, new and no box switch in place and survive a reload', async ({page}) => {
+    const requests = []
+    page.on('request',r=>{ if (/\/box-\w+\.glb/.test(r.url())) requests.push(r.url().match(/box-(\w+)/)[1]) })
+    await page.setViewportSize({width:900,height:600})
+    await page.goto('/')
+    const corner = async () => (await page.screenshot({clip:{x:0,y:0,width:260,height:140}})).toString('base64')
+    const images = new Set()
+    await expect(box(page)).toHaveAttribute('data-box','used')
+    images.add(await corner())
+    await choose(page,'New')
+    await expect(page.locator('#finishes')).toBeHidden()
+    await expect(box(page)).toHaveAttribute('data-box','new')
+    images.add(await corner())
+    await page.reload()
+    await expect(box(page)).toHaveAttribute('data-box','new')
+    await expect(chosen(page)).toHaveAttribute('data-variation','new')
+    expect(requests).toEqual(['used','new','new'])
+    await choose(page,'No box')
+    await expect(box(page)).toHaveAttribute('data-box','none')
+    images.add(await corner())
+    expect(images.size).toBe(3)
+    await page.reload()
+    await expect(box(page)).toHaveAttribute('data-box','none')
+    await page.waitForLoadState('networkidle')
+    expect(requests).toHaveLength(3)
+  })
+
+  test('The latest choice wins while a slower box is loading', async ({page}) => {
+    let release
+    const held = new Promise(resolve => { release = resolve })
+    await page.route('**/box-new.glb*',async route => { await held; await route.continue() })
+    await page.goto('/')
+    await expect(box(page)).toHaveAttribute('data-box','used')
+    await choose(page,'New')
+    await expect(page.locator('#boxes')).toHaveAttribute('aria-busy','true')
+    await button(page,'No box').click()
+    await expect(page.locator('#finishes')).toBeHidden()
+    const response = page.waitForResponse('**/box-new.glb*')
+    release()
+    await (await response).finished()
+    await page.waitForTimeout(500)
+    await expect(box(page)).toHaveAttribute('data-box','none')
+    await expect(chosen(page)).toHaveAttribute('data-variation','none')
+  })
+
+  test('A box that fails to load leaves the game playable and can be retried', async ({page}) => {
+    await page.route('**/box-used.glb*',route=>route.fulfill({body:'broken'}))
+    await page.goto('/')
+    await expect(box(page)).toHaveAttribute('data-box','none')
+    await choose(page,'Used')
+    await expect(page.locator('#box-error')).toBeVisible()
+    await expect(chosen(page)).toHaveAttribute('data-variation','none')
+    await page.unroute('**/box-used.glb*')
+    await button(page,'Used').click()
+    await expect(box(page)).toHaveAttribute('data-box','used')
+    await expect(page.locator('#finishes')).toBeHidden()
+    await button(page,'Open the game').click()
+    await button(page,'Game A (игра А)').click()
+    await expect(page.locator('#status')).toContainText('speed 1')
+  })
+
+  test('Every choice can be reached on small screens', async ({page}) => {
+    await page.goto('/')
+    for (const [width,height] of [[390,844],[844,390],[320,568],[1280,800]]) {
+      await page.setViewportSize({width,height})
+      await button(page,'Appearance').click()
+      await expect(page.locator('#finishes')).toBeInViewport({ratio:1})
+      for (const name of ['Light grey','Rally','Used','No box']) {
+        await button(page,name).scrollIntoViewIfNeeded()
+        // Scrolling stops on whole pixels and can clip a fraction of one.
+        await expect(button(page,name)).toBeInViewport({ratio:.98})
+      }
+      const overflow = await page.locator('#finishes').evaluate(e=>e.scrollWidth-e.clientWidth)
+      expect(overflow).toBe(0)
+      await page.keyboard.press('Escape')
+    }
   })
 })
 
@@ -338,7 +429,7 @@ test.describe('Norwegian browser', () => {
     await button(page,'Språk').click()
     await button(page,'English').click()
     await expect(status).toHaveText('On your marks!')
-    await button(page,'Console finish').click()
+    await button(page,'Appearance').click()
     await button(page,'Gold').click()
     await expect(page.locator('#finishes')).toBeHidden()
 

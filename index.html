@@ -9,11 +9,11 @@
   <meta name="theme-color" content="#33180d">
   <title>dmitriy.io</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=6">
+  <link rel="stylesheet" href="style.css?v=7">
   <link rel="modulepreload" href="vendor/three.min.js?v=3">
-  <link rel="modulepreload" href="src/strings.js?v=6">
-  <script type="module" src="src/i18n.js?v=6"></script>
-  <script type="module" src="src/main.js?v=6"></script>
+  <link rel="modulepreload" href="src/strings.js?v=7">
+  <script type="module" src="src/i18n.js?v=7"></script>
+  <script type="module" src="src/main.js?v=7"></script>
 </head>
 <body>
   <main>
@@ -25,7 +25,7 @@
       <span data-i18n="back">Back</span>
     </button>
     <nav hidden aria-label="Game settings" data-i18n-label="settings">
-      <button id="finish" aria-label="Console finish" data-i18n-label="finish" title="Console finish" data-i18n-title="finish" aria-haspopup="dialog" aria-controls="finishes">
+      <button id="finish" aria-label="Appearance" data-i18n-label="finish" title="Appearance" data-i18n-title="finish" aria-haspopup="dialog" aria-controls="finishes">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M12 3a9 9 0 1 0 0 18h1a2 2 0 0 0 1.6-3.2 2 2 0 0 1 1.6-3.2h1.3c2.2 0 3.5-1.3 3.5-3.5C21 6.6 17 3 12 3Z"/>
           <g fill="currentColor" stroke="none"><circle cx="7" cy="13" r="1.4"/><circle cx="9" cy="8.5" r="1.4"/><circle cx="14" cy="7.5" r="1.4"/><circle cx="17" cy="11" r="1.4"/></g>
@@ -82,11 +82,15 @@
     <noscript data-i18n="noscript">Enable JavaScript to play.</noscript>
   </main>
   <dialog id="finishes" aria-labelledby="finish-title">
-    <form method="dialog"><button aria-label="Close finish picker" data-i18n-label="finishClose">
+    <form method="dialog"><button aria-label="Close appearance picker" data-i18n-label="finishClose">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
     </button></form>
-    <h2 id="finish-title" data-i18n="finishTitle">Finish</h2>
-    <div id="choices"></div>
+    <h2 id="finish-title" data-i18n="finishTitle">Appearance</h2>
+    <h3 id="finish-console" data-i18n="finishConsole">Console</h3>
+    <div id="choices" class="choices" role="group" aria-labelledby="finish-console"></div>
+    <h3 id="finish-box" data-i18n="finishBox">Box</h3>
+    <div id="boxes" class="choices" role="group" aria-labelledby="finish-box"></div>
+    <p id="box-error" role="alert" data-i18n="boxError" hidden>Could not load the box. Try again.</p>
   </dialog>
   <dialog id="instructions" aria-labelledby="title">
     <form method="dialog"><button aria-label="Close instructions" data-i18n-label="close" autofocus>
@@ -94,7 +98,7 @@
     </button></form>
     <h2 id="title" data-i18n="title">Autoslalom (АВТОСЛАЛОМ)</h2>
     <p data-i18n="manualCamera">Drag with a mouse or finger to turn the camera over the table. Click the console to get closer.</p>
-    <p data-i18n="manualFinish">Press the palette to choose the case and the faceplate. The race is paused while you choose.</p>
+    <p data-i18n="manualFinish">Press the palette to choose the case, the faceplate and the box on the table. The race is paused while you choose. Your choice is remembered on this device.</p>
     <p data-i18n="manualInspect">The cube button lets you inspect the console from all sides and pauses the race. Turn it with a mouse, a finger or the arrow keys. Zoom with the scroll wheel, two fingers or the + and − keys. To return, press the cube again or press Esc.</p>
     <p data-i18n="manualKeys">Use the console buttons with a mouse, by touch or with the Tab key. Press Enter or Space to activate the selected button. You score a point for every row you pass. You have three lives.</p>
     <dl>

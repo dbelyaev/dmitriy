@@ -10,7 +10,11 @@ export async function createTable() {
   wood.anisotropy = 4
   const material = new THREE.ShaderMaterial({
     transparent: true,
-    uniforms: { wood: { value: wood }, opacity: { value: 1 } },
+    uniforms: {
+      wood: { value: wood }, opacity: { value: 1 },
+      // Centre, then cosine and sine of the box on the desk.
+      box: { value: [0,0,1,0] }, boxOpacity: { value: 0 }
+    },
     vertexShader: `
       varying vec2 desk;
       void main() {
@@ -20,6 +24,8 @@ export async function createTable() {
     fragmentShader: `
       uniform sampler2D wood;
       uniform float opacity;
+      uniform vec4 box;
+      uniform float boxOpacity;
       varying vec2 desk;
 
       // Rounded footprint in metres. A large window to the left casts
@@ -27,6 +33,12 @@ export async function createTable() {
       float footprint(vec2 p) {
         vec2 q = abs(p) - vec2(.0545,.032);
         return length(max(q,0.)) + min(max(q.x,q.y),0.) - .0015;
+      }
+      float carton(vec2 p) {
+        p -= box.xy;
+        p = vec2(box.z*p.x+box.w*p.y, box.z*p.y-box.w*p.x);
+        vec2 q = abs(p) - vec2(.0585,.0355);
+        return length(max(q,0.)) + min(max(q.x,q.y),0.) - .001;
       }
       float pane(float p, float size) {
         return 1.-smoothstep(size-.012,size+.012,abs(p));
@@ -41,6 +53,10 @@ export async function createTable() {
         float d=max(0.,footprint(p));
         float contact=1.-.77*exp(-d*480.)-.12*exp(-d*105.);
         float shadow=smoothstep(-.0048,.0055,footprint(p-vec2(.007,-.0062)));
+        // The box is taller, so its shadow reaches further and is softer.
+        float boxed=max(0.,carton(p));
+        contact*=1.-boxOpacity*(.7*exp(-boxed*420.)+.12*exp(-boxed*90.));
+        shadow=min(shadow,mix(1.,smoothstep(-.007,.008,carton(p-vec2(.0112,-.0099))),boxOpacity));
         float light=.59+.48*exp(-45.*dot(p+vec2(.098,-.02),p+vec2(.098,-.02)));
         vec3 diffuse = walnut*light*vec3(.92,.81,.75)*mix(.35,1.,shadow);
 

@@ -1,5 +1,6 @@
-import { t, translate, setLanguage } from './i18n.js?v=6'
-import { createScene } from './scene.js?v=5'
+import { t, translate, setLanguage } from './i18n.js?v=7'
+import { createScene } from './scene.js?v=6'
+import { boxes } from './box.js'
 import { connectDevice } from './device.js?v=5'
 import { createPiezo } from './audio.js'
 import { Race } from './race.js'
@@ -16,6 +17,9 @@ function read(key, fallback, min=0, max=Number.MAX_SAFE_INTEGER) {
     if (stored !== null && Number.isSafeInteger(n) && n>=min && n<=max) return n
   } catch { /* Storage can be blocked, including on file URLs. */ }
   return fallback
+}
+function readName(key) {
+  try { return localStorage.getItem(prefix+key) } catch { return null }
 }
 function save(key, value) {
   try { localStorage.setItem(prefix+key, String(value)) } catch { /* Keep playing in memory. */ }
@@ -35,7 +39,7 @@ async function loadPiezo() {
 
 async function main() {
   const canvas = $('canvas')
-  const [view,piezo] = await Promise.all([createScene(canvas),loadPiezo()])
+  const [view,piezo] = await Promise.all([createScene(canvas,readName('finish')),loadPiezo()])
   const finishes = $('#finishes')
   const instructions = $('#instructions')
   const languages = $('#languages')
@@ -235,22 +239,59 @@ async function main() {
 
   // The GLB's first variant is also its fallback for ordinary glTF viewers.
   const choices = $('#choices')
+  const pressed = (list,chosen) => {
+    for (const choice of list.children) choice.setAttribute('aria-pressed',String(choice.dataset.variation===chosen))
+  }
   for (const [index,variation] of view.variations.entries()) {
     const choice = document.createElement('button')
     choice.dataset.variation = variation.name
     choice.dataset.i18n = choice.dataset.i18nLabel = 'finish_'+variation.name.replaceAll('-','_')
     translate(choice)
-    choice.setAttribute('aria-pressed',String(index===0))
     choice.style.setProperty('--position',100*index/(view.variations.length-1)+'%')
     choice.onclick = () => {
       variation.apply()
       view.invalidate()
-      choices.querySelector('[aria-pressed=true]').setAttribute('aria-pressed','false')
-      choice.setAttribute('aria-pressed','true')
+      pressed(choices,variation.name)
+      save('finish',variation.name)
       finishes.close()
     }
     choices.append(choice)
   }
+  pressed(choices,view.finish)
+
+  const boxChoices = $('#boxes')
+  const boxError = $('#box-error')
+  // The picker shows the box that is really on the desk, even after a failure.
+  async function chooseBox(kind) {
+    boxError.hidden = true
+    boxChoices.setAttribute('aria-busy','true')
+    let failed = false
+    try {
+      if (!await view.box.choose(kind)) return 'replaced'
+    } catch (error) {
+      failed = true
+      console.warn('The box is unavailable',error)
+    }
+    boxChoices.removeAttribute('aria-busy')
+    pressed(boxChoices,view.box.kind)
+    canvas.dataset.box = view.box.kind
+    return failed ? 'failed' : 'ready'
+  }
+  for (const kind of boxes) {
+    const choice = document.createElement('button')
+    choice.dataset.variation = kind
+    choice.dataset.i18n = choice.dataset.i18nLabel = 'box_'+kind
+    translate(choice)
+    choice.onclick = async () => {
+      const result = await chooseBox(kind)
+      boxError.hidden = result!=='failed'
+      if (result!=='ready') return
+      save('box',kind)
+      finishes.close()
+    }
+    boxChoices.append(choice)
+  }
+  pressed(boxChoices,'none')
 
   function clockTick() {
     if (document.hidden) return
@@ -276,6 +317,9 @@ async function main() {
   sync()
   loading.hidden = true
   $('nav').hidden = guide.hidden = false
+  // The game is ready to play, so the box can follow.
+  const saved = readName('box')
+  chooseBox(boxes.includes(saved) ? saved : boxes[0])
 }
 
 try {

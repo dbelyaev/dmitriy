@@ -179,9 +179,13 @@ kbd { display:inline-block; border:1px solid #7b684c; border-bottom-width:2px; b
   border-color: #ffe7c842;
   border-radius: 18px;
 }
-#finish-title { color: inherit; font-size: 18px; margin: 0 0 20px }
-#choices { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px }
-#choices button {
+#finish-title { color: inherit; font-size: 18px; margin: 0 0 16px }
+#finishes h3 { font-size: 14px; font-weight: 500; margin: 0 0 10px; opacity: .75 }
+#finishes h3:not(:first-of-type) { margin-top: 18px }
+#box-error { margin: 12px 0 0 }
+.choices { display: grid; gap: 10px }
+#choices { grid-template-columns: repeat(4, 1fr) }
+.choices button {
   position: relative;
   flex-direction: column;
   border-radius: 10px;
@@ -190,19 +194,30 @@ kbd { display:inline-block; border:1px solid #7b684c; border-bottom-width:2px; b
   padding: 14px 10px 10px;
   font-size: 14px;
 }
-#choices button::before {
+.choices button::before {
   content: "";
   width: min(95%, 120px);
   aspect-ratio: 5/3;
   background: url("assets/variations.webp?v=5") center var(--position) / 100% auto no-repeat;
   filter: drop-shadow(0 4px 4px #12080488);
 }
-#choices button:hover { background-color: #fff1d81a }
-#choices button[aria-pressed=true] {
+#boxes { grid-template-columns: repeat(3, 1fr) }
+#boxes[aria-busy=true] { cursor: progress; opacity: .7 }
+#boxes button::before { background-image: url("assets/box-variations.webp?v=1") }
+#boxes button { --position: 0% }
+#boxes [data-variation=new] { --position: 100% }
+#boxes [data-variation=none]::before {
+  background: none;
+  border: 1.5px dashed #ffedcb66;
+  border-radius: 6px;
+  filter: none;
+}
+.choices button:hover { background-color: #fff1d81a }
+.choices button[aria-pressed=true] {
   background-color: #f6d59a21;
   border-color: #f7d69e;
 }
-#choices button[aria-pressed=true]::after {
+.choices button[aria-pressed=true]::after {
   content: "✓" / "";
   position: absolute;
   top: -6px;
@@ -216,13 +231,14 @@ kbd { display:inline-block; border:1px solid #7b684c; border-bottom-width:2px; b
 }
 @media (max-width:620px) {
   #choices { grid-template-columns: repeat(2, 1fr) }
-  #choices button { padding: 10px 6px 8px; font-size: 13px }
-  #choices button::before { max-width: min(110px, 16dvh) }
+  .choices button { padding: 10px 6px 8px; font-size: 13px }
+  .choices button::before { max-width: min(110px, 16dvh) }
 }
 @media (orientation:portrait) and (max-height:650px) {
   #finishes { padding: 14px }
   #finish-title { margin-bottom: 12px }
-  #choices button { gap: 4px; padding: 7px 4px }
+  .choices button { gap: 4px; padding: 6px 4px }
+  .choices button::before { max-width: 11dvh }
 }
 @media (max-width:430px) {
   #back { width:44px; padding:0 }
@@ -235,8 +251,8 @@ kbd { display:inline-block; border:1px solid #7b684c; border-bottom-width:2px; b
   #finishes { padding: 14px 20px }
   #choices { grid-template-columns: repeat(4, 1fr) }
   #finish-title { margin-bottom: 12px }
-  #choices button { padding: 8px 4px; gap: 4px }
-  #choices button::before { max-width: min(26dvh, 116px) }
+  .choices button { padding: 8px 4px; gap: 4px }
+  .choices button::before { max-width: min(26dvh, 116px) }
 }
 @media (max-width:550px) {
   #guide { bottom: max(12vh,env(safe-area-inset-bottom)) }

@@ -8,6 +8,9 @@ const root = new URL('../', import.meta.url)
 test('Static resources contain actual files after Git LFS checkout', async () => {
   const files = [
     ['assets/avtoslalom.glb', 0, 'glTF'],
+    ['assets/box-new.glb', 0, 'glTF'],
+    ['assets/box-used.glb', 0, 'glTF'],
+    ['assets/box-variations.webp', 8, 'WEBP'],
     ['assets/piezo.wav', 8, 'WAVE'],
     ['assets/variations.webp', 8, 'WEBP'],
     ['assets/walnut.webp', 8, 'WEBP'],
@@ -82,5 +85,24 @@ test('The page and the GLB expose the same LCD and eight complete finishes', asy
     assert.deepEqual(mappings.flatMap(m=>m.variants),variants.map((_,i)=>i))
     assert.equal(mappings[0].material,primitive.material)
     assert.ok(mappings.every(m=>gltf.materials[m.material]))
+  }
+})
+
+test('Both boxes stay light enough for phones', async () => {
+  for (const kind of ['used','new']) {
+    const bytes = await readFile(new URL(`assets/box-${kind}.glb`,root))
+    assert.ok(bytes.length<350_000,kind+' file size')
+    const gltf = JSON.parse(bytes.toString('utf8',20,20+bytes.readUInt32LE(12)))
+    const primitives = gltf.meshes.flatMap(mesh=>mesh.primitives)
+    assert.ok(primitives.length<=2,kind+' draw calls')
+    const indices = primitives.reduce((sum,p)=>sum+gltf.accessors[p.indices].count,0)
+    assert.ok(indices/3<10_000,kind+' triangles')
+    const [{bufferView}] = gltf.images
+    const start = 28+bytes.readUInt32LE(12)+(gltf.bufferViews[bufferView].byteOffset ?? 0)
+    // Lossy WebP without alpha starts with a VP8 frame header.
+    assert.equal(bytes.toString('latin1',start+8,start+16),'WEBPVP8 ')
+    const width = bytes.readUInt16LE(start+26) & 0x3fff, height = bytes.readUInt16LE(start+28) & 0x3fff
+    // Four bytes per pixel and a third more for the mipmaps.
+    assert.ok(width*height*4*4/3<20e6,kind+' GPU memory')
   }
 })

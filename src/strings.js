@@ -42,24 +42,54 @@ const messages = {
     ru: 'Настройки игры'
   },
   finish: {
-    en: 'Console finish',
-    nb: 'Utseende på konsollen',
-    ru: 'Оформление приставки'
+    en: 'Appearance',
+    nb: 'Utseende',
+    ru: 'Оформление'
   },
   finishClose: {
-    en: 'Close finish picker',
+    en: 'Close appearance picker',
     nb: 'Lukk valg av utseende',
     ru: 'Закрыть выбор оформления'
   },
   finishTitle: {
-    en: 'Finish',
+    en: 'Appearance',
     nb: 'Utseende',
     ru: 'Оформление'
   },
+  finishConsole: {
+    en: 'Console',
+    nb: 'Konsoll',
+    ru: 'Приставка'
+  },
+  finishBox: {
+    en: 'Box',
+    nb: 'Eske',
+    ru: 'Коробка'
+  },
+  box_used: {
+    en: 'Used',
+    nb: 'Brukt',
+    ru: 'Потёртая'
+  },
+  box_new: {
+    en: 'New',
+    nb: 'Ny',
+    ru: 'Новая'
+  },
+  box_none: {
+    en: 'No box',
+    nb: 'Ingen eske',
+    ru: 'Без коробки'
+  },
+  boxError: {
+    en: 'Could not load the box. Try again.',
+    nb: 'Kunne ikke laste esken. Prøv igjen.',
+    ru: 'Не удалось загрузить коробку. Попробуйте ещё раз.'
+  },
   manualFinish: {
-    en: 'Press the palette to choose the case and the faceplate. The race is paused while you choose.',
-    nb: 'Trykk på paletten for å velge kabinett og frontplate. Løpet står på pause mens du velger.',
-    ru: 'Нажмите на палитру, чтобы выбрать корпус и лицевую панель. Во время выбора заезд приостановлен.'
+    en: 'Press the palette to choose the case, the faceplate and the box on the table. The race is paused while you choose. Your choice is remembered on this device.',
+    nb: 'Trykk på paletten for å velge kabinett, frontplate og esken på bordet. Løpet står på pause mens du velger. Valget huskes på denne enheten.',
+    ru: 'Нажмите на палитру, чтобы выбрать корпус, лицевую панель и коробку на столе. Во время выбора заезд приостановлен. Выбор сохраняется на этом устройстве.'
   },
   finish_original_light_grey: {
     en: 'Light grey',

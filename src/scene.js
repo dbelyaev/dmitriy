@@ -1,8 +1,9 @@
 import { stripLights } from './polish.js'
 import { loadVariations } from './variations.js?v=5'
 import * as THREE from '../vendor/three.min.js?v=3'
-import { createTable } from './table.js?v=3'
+import { createTable } from './table.js?v=4'
 import { TableOrbit } from './orbit.js'
+import { DeskBox } from './box.js'
 
 function studio(renderer,polished=false) {
   const w = 512, h = 256
@@ -36,7 +37,7 @@ function studio(renderer,polished=false) {
 }
 
 
-export async function createScene(canvas) {
+export async function createScene(canvas,finish) {
   const renderer = new THREE.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:'low-power'})
   renderer.toneMapping = THREE.NeutralToneMapping
   renderer.shadowMap.enabled = true
@@ -54,6 +55,9 @@ export async function createScene(canvas) {
   ])
   const model = asset.scene
   const variations = await loadVariations(asset,()=>studio(renderer,true))
+  // Apply a remembered finish before the first frame.
+  const chosen = variations.find(v=>v.name===finish) ?? variations[0]
+  if (chosen!==variations[0]) chosen.apply()
   // Ground the back of the case on the desk, independent of the GLB pivot.
   const bounds = new THREE.Box3().setFromObject(model,true)
   const rotatedBounds = bounds.clone()
@@ -80,6 +84,9 @@ export async function createScene(canvas) {
   const rotation = model.quaternion.clone()
   const turn = rotation.clone()
   const reduced = matchMedia('(prefers-reduced-motion: reduce)')
+  const box = new DeskBox({
+    scene, renderer, invalidate, camera:()=>camera, uniforms:table.material.uniforms, reduced:()=>reduced.matches
+  })
   let lift = 0, scale = 1, targetScale = 1
   let focus = 0, aspect = 1, flight = null, paused = false
   let request = 0, lastDraw = -Infinity, dirty = true
@@ -126,8 +133,10 @@ export async function createScene(canvas) {
       if (reduced.matches || Math.abs(scale-targetScale)<.001) scale = targetScale
     }
     pose()
+    // Only the desk view shows the box, so nothing distracts from the game.
+    const entering = box.update(dt,1-THREE.MathUtils.smoothstep(focus,.55,1))
     renderer.render(scene,camera)
-    if (flight || scale!==targetScale || (atTable() && !orbit.held && !reduced.matches)) schedule()
+    if (flight || (entering && focus<1) || scale!==targetScale || (atTable() && !orbit.held && !reduced.matches)) schedule()
   }
   function pose() {
     // Straighten large turns before zooming in, so a sideways case still
@@ -225,7 +234,7 @@ export async function createScene(canvas) {
   }
   reduced.addEventListener('change',() => invalidate())
   return {
-    model, variations, get camera() { return camera },
+    model, variations, finish:chosen.name, box, get camera() { return camera },
     invalidate, hitsModel, fly, orbit, atTable, pauseOrbit, rotate, magnify
   }
 }
