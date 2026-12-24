@@ -284,31 +284,36 @@ test.describe('Box on the table', () => {
     await button(page,name).click()
   }
 
-  test('Used, new and no box switch in place and survive a reload', async ({page}) => {
+  test('Every box and no box switch in place and survive a reload', async ({page}) => {
     const requests = []
-    page.on('request',r=>{ if (/\/box-\w+\.glb/.test(r.url())) requests.push(r.url().match(/box-(\w+)/)[1]) })
+    page.on('request',r=>{ if (/\/box-[\w-]+\.glb/.test(r.url())) requests.push(r.url().match(/box-([\w-]+)\.glb/)[1]) })
     await page.setViewportSize({width:900,height:600})
     await page.goto('/')
     const corner = async () => (await page.screenshot({clip:{x:0,y:0,width:260,height:140}})).toString('base64')
     const images = new Set()
-    await expect(box(page)).toHaveAttribute('data-box','used')
+    await expect(box(page)).toHaveAttribute('data-box','elektroniks-used')
     images.add(await corner())
-    await choose(page,'New')
+    for (const [name,kind] of [['Cartoon, new','elektroniks-new'],['Red, used','used']]) {
+      await choose(page,name)
+      await expect(box(page)).toHaveAttribute('data-box',kind)
+      images.add(await corner())
+    }
+    await choose(page,'Red, new')
     await expect(page.locator('#finishes')).toBeHidden()
     await expect(box(page)).toHaveAttribute('data-box','new')
     images.add(await corner())
     await page.reload()
     await expect(box(page)).toHaveAttribute('data-box','new')
     await expect(chosen(page)).toHaveAttribute('data-variation','new')
-    expect(requests).toEqual(['used','new','new'])
+    expect(requests).toEqual(['elektroniks-used','elektroniks-new','used','new','new'])
     await choose(page,'No box')
     await expect(box(page)).toHaveAttribute('data-box','none')
     images.add(await corner())
-    expect(images.size).toBe(3)
+    expect(images.size).toBe(5)
     await page.reload()
     await expect(box(page)).toHaveAttribute('data-box','none')
     await page.waitForLoadState('networkidle')
-    expect(requests).toHaveLength(3)
+    expect(requests).toHaveLength(5)
   })
 
   test('The latest choice wins while a slower box is loading', async ({page}) => {
@@ -316,8 +321,8 @@ test.describe('Box on the table', () => {
     const held = new Promise(resolve => { release = resolve })
     await page.route('**/box-new.glb*',async route => { await held; await route.continue() })
     await page.goto('/')
-    await expect(box(page)).toHaveAttribute('data-box','used')
-    await choose(page,'New')
+    await expect(box(page)).toHaveAttribute('data-box','elektroniks-used')
+    await choose(page,'Red, new')
     await expect(page.locator('#boxes')).toHaveAttribute('aria-busy','true')
     await button(page,'No box').click()
     await expect(page.locator('#finishes')).toBeHidden()
@@ -330,15 +335,15 @@ test.describe('Box on the table', () => {
   })
 
   test('A box that fails to load leaves the game playable and can be retried', async ({page}) => {
-    await page.route('**/box-used.glb*',route=>route.fulfill({body:'broken'}))
+    await page.route('**/box-elektroniks-used.glb*',route=>route.fulfill({body:'broken'}))
     await page.goto('/')
     await expect(box(page)).toHaveAttribute('data-box','none')
-    await choose(page,'Used')
+    await choose(page,'Cartoon, used')
     await expect(page.locator('#box-error')).toBeVisible()
     await expect(chosen(page)).toHaveAttribute('data-variation','none')
-    await page.unroute('**/box-used.glb*')
-    await button(page,'Used').click()
-    await expect(box(page)).toHaveAttribute('data-box','used')
+    await page.unroute('**/box-elektroniks-used.glb*')
+    await button(page,'Cartoon, used').click()
+    await expect(box(page)).toHaveAttribute('data-box','elektroniks-used')
     await expect(page.locator('#finishes')).toBeHidden()
     await button(page,'Open the game').click()
     await button(page,'Game A (игра А)').click()
@@ -351,7 +356,7 @@ test.describe('Box on the table', () => {
       await page.setViewportSize({width,height})
       await button(page,'Appearance').click()
       await expect(page.locator('#finishes')).toBeInViewport({ratio:1})
-      for (const name of ['Light grey','Rally','Used','No box']) {
+      for (const name of ['Light grey','Rally','Cartoon, used','Red, new','No box']) {
         await button(page,name).scrollIntoViewIfNeeded()
         // Scrolling stops on whole pixels and can clip a fraction of one.
         await expect(button(page,name)).toBeInViewport({ratio:.98})
@@ -389,7 +394,7 @@ test.describe('Close look at the box', () => {
 
     await page.mouse.click(onDesk.x,onDesk.y)
     await expect(button(page,'Box')).toHaveAttribute('aria-pressed','true')
-    expect(requests.sort()).toEqual(['used-2048.webp','used.glb'])
+    expect(requests.sort()).toEqual(['elektroniks-used-2048.webp','used.glb'])
     const shut = await middle(page)
     await button(page,'Open the box').click()
     await expect(button(page,'Close the box')).toBeVisible()
@@ -444,7 +449,7 @@ test.describe('Close look at the box', () => {
     await expect(button(page,'Open the box')).toBeVisible()
     const used = await middle(page)
     await button(page,'Appearance').click()
-    await button(page,'New').click()
+    await button(page,'Red, new').click()
     await expect(page.locator('#notice')).toBeHidden()
     await expect.poll(() => middle(page)).not.toBe(used)
     expect(requests).toContain('new.glb')
@@ -512,6 +517,8 @@ test.describe('Close look at the box', () => {
     })
 
     test('The lid opens again and again when a frame began before the click', async ({page}) => {
+      // Bare board stands out from the red print, but not from the white one.
+      await page.addInitScript(() => localStorage.setItem('im23.box','used'))
       await inspectBox(page)
       // Frame timestamps can be older than the input handled just before them.
       await page.evaluate(() => {
@@ -632,7 +639,8 @@ test('The alarm setting controls the symbol below the digits while a mode is sel
   const symbol = () => page.screenshot({clip:{x:340,y:350,width:65,height:66}})
   const off = await symbol()
   await page.keyboard.press('h')
-  await page.keyboard.press('ArrowRight')
+  // An hour ahead, so that it cannot ring if a minute passes during the test.
+  await page.keyboard.press('ArrowLeft')
   await page.keyboard.press('Space')
   await page.keyboard.press('t')
   await expect(page.locator('#status')).toContainText('Игра А')

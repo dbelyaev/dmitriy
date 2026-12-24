@@ -3,7 +3,8 @@ import * as THREE from '../vendor/three.min.js?v=4'
 // The carton lies face up behind the console, cropped by the edge of the window.
 // Metres on the desk and radians. The models only include the sides seen from here.
 export const place = {x:-.124,y:.034,angle:.8}
-export const boxes = ['used','new','none']
+// The first one lies on the desk until someone chooses. One carton came in two prints.
+export const boxes = ['elektroniks-used','elektroniks-new','used','new','none']
 // Quieter than the console without looking unlit.
 export const brightness = .4
 const fadeTime = 350

@@ -3,8 +3,8 @@ import { loadVariations } from './variations.js?v=5'
 import * as THREE from '../vendor/three.min.js?v=4'
 import { createTable } from './table.js?v=5'
 import { TableOrbit } from './orbit.js'
-import { DeskBox, brightness, place } from './box.js?v=3'
-import { loadCarton } from './carton.js?v=3'
+import { DeskBox, brightness, place } from './box.js?v=4'
+import { loadCarton } from './carton.js?v=4'
 
 function studio(renderer,polished=false) {
   const w = 512, h = 256

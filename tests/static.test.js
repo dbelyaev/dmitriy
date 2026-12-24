@@ -8,6 +8,8 @@ const root = new URL('../', import.meta.url)
 test('Static resources contain actual files after Git LFS checkout', async () => {
   const files = [
     ['assets/avtoslalom.glb', 0, 'glTF'],
+    ['assets/box-elektroniks-new.glb', 0, 'glTF'],
+    ['assets/box-elektroniks-used.glb', 0, 'glTF'],
     ['assets/box-new.glb', 0, 'glTF'],
     ['assets/box-used.glb', 0, 'glTF'],
     ['assets/box-variations.webp', 8, 'WEBP'],
@@ -90,8 +92,9 @@ test('The page and the GLB expose the same LCD and eight complete finishes', asy
   }
 })
 
-test('Both boxes stay light enough for phones', async () => {
-  for (const kind of ['used','new']) {
+test('All boxes stay light enough for phones', async () => {
+  const { boxes } = await import('../src/box.js')
+  for (const kind of boxes.filter(name=>name!=='none')) {
     const bytes = await readFile(new URL(`assets/box-${kind}.glb`,root))
     assert.ok(bytes.length<350_000,kind+' file size')
     const gltf = JSON.parse(bytes.toString('utf8',20,20+bytes.readUInt32LE(12)))
@@ -110,9 +113,10 @@ test('Both boxes stay light enough for phones', async () => {
 })
 
 test('The complete boxes load quickly and open at the right end', async () => {
-  const { artworkWidths } = await import('../src/carton.js')
-  for (const kind of ['used','new']) {
-    const bytes = await readFile(new URL(`assets/carton-${kind}.glb`,root))
+  const { boxes } = await import('../src/box.js')
+  const { artworkWidths, shape } = await import('../src/carton.js')
+  for (const kind of boxes.filter(name=>name!=='none')) {
+    const bytes = await readFile(new URL(`assets/carton-${shape(kind)}.glb`,root))
     const gltf = JSON.parse(bytes.toString('utf8',20,20+bytes.readUInt32LE(12)))
     for (const width of artworkWidths) {
       const picture = await readFile(new URL(`assets/carton-${kind}-${width}.webp`,root))

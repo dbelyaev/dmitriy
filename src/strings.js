@@ -66,15 +66,25 @@ const messages = {
     nb: 'Eske',
     ru: 'Коробка'
   },
+  'box_elektroniks-used': {
+    en: 'Cartoon, used',
+    nb: 'Tegnefilm, brukt',
+    ru: 'С героями, потёртая'
+  },
+  'box_elektroniks-new': {
+    en: 'Cartoon, new',
+    nb: 'Tegnefilm, ny',
+    ru: 'С героями, новая'
+  },
   box_used: {
-    en: 'Used',
-    nb: 'Brukt',
-    ru: 'Потёртая'
+    en: 'Red, used',
+    nb: 'Rød, brukt',
+    ru: 'Красная, потёртая'
   },
   box_new: {
-    en: 'New',
-    nb: 'Ny',
-    ru: 'Новая'
+    en: 'Red, new',
+    nb: 'Rød, ny',
+    ru: 'Красная, новая'
   },
   box_none: {
     en: 'No box',

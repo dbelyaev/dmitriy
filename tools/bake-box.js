@@ -1,6 +1,6 @@
 // Optional offline rebuild of the box on the table, the complete box for the
 // close look and the thumbnails.
-// node tools/bake-box.js <avtoslalom-box/revisions/r03/build-001> [absolute-path-to-cwebp]
+// node tools/bake-box.js <avtoslalom-box/revisions/r04/build-001> [absolute-path-to-cwebp]
 // Requires Playwright Chromium and cwebp. The box on the table keeps only the
 // surfaces that its camera can see.
 import { chromium } from '@playwright/test'
@@ -9,13 +9,14 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import assert from 'node:assert/strict'
-import { place } from '../src/box.js'
-import { artworkWidths } from '../src/carton.js'
+import { boxes, place } from '../src/box.js'
+import { artworkWidths, shape } from '../src/carton.js'
 import { repack } from './carton-glb.js'
 
 const [source,cwebp='cwebp'] = process.argv.slice(2)
-assert.ok(source,'Pass the folder with avtoslalom-box-used.glb and avtoslalom-box-new.glb')
+assert.ok(source,'Pass the folder with the avtoslalom-box-*.glb files')
 const root = resolve(import.meta.dirname,'..')
+const kinds = boxes.filter(kind=>kind!=='none')
 const textureWidth = 1536
 // Print atlas of the source model in millimetres, top and height of every area.
 const atlas = {width:120,height:232}
@@ -251,7 +252,8 @@ try {
     writeFileSync(input,Buffer.from(png,'base64'))
     execFileSync(cwebp,['-quiet','-m','6','-q',String(quality),'-sharp_yuv',input,'-o',output])
   }
-  for (const kind of ['used','new']) {
+  const shapes = new Map()
+  for (const kind of kinds) {
     const {gltf,surfaces,view,image} = readGLB(join(source,`avtoslalom-box-${kind}.glb`))
     const triangles = [...surfaces.print,...surfaces.board]
     const keep = visible(triangles)
@@ -266,7 +268,10 @@ try {
     writeFileSync(join(root,'assets',`box-${kind}.glb`),glb)
     console.log(`${kind}: ${print.length+board.length} of ${triangles.length} triangles, ${textureWidth} × ${pixels} texture (${picture.length} bytes), ${glb.length} bytes`)
     const full = repack(gltf,view)
-    writeFileSync(join(root,'assets',`carton-${kind}.glb`),pack(full.gltf,full.binary))
+    const carton = pack(full.gltf,full.binary), name = `carton-${shape(kind)}.glb`
+    assert.ok(!shapes.has(name) || shapes.get(name).equals(carton),name+' differs between the prints')
+    shapes.set(name,carton)
+    writeFileSync(join(root,'assets',name),carton)
     const artwork = join(temp,kind+'.jpg')
     writeFileSync(artwork,image)
     for (const width of artworkWidths) {
@@ -274,7 +279,7 @@ try {
         '-o',join(root,'assets',`carton-${kind}-${width}.webp`)])
     }
   }
-  const urls = ['used','new'].map(kind=>`/source/avtoslalom-box-${kind}.glb`)
+  const urls = kinds.map(kind=>`/source/avtoslalom-box-${kind}.glb`)
   webp(await page.evaluate(thumbnails,[urls,240,144]),join(root,'assets/box-variations.webp'),84)
 } finally {
   await browser.close()

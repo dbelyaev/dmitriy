@@ -3,6 +3,8 @@ import * as THREE from '../vendor/three.min.js?v=4'
 // The complete box for the close look, with an inside and an opening end.
 // It is only in memory while someone inspects it.
 export const artworkWidths = [2048,1536]
+// Both prints fold into the same carton, so they share its model.
+export const shape = kind => kind.replace('elektroniks-','')
 
 function artwork(kind) {
   // Phones save about 19 MB of video memory with the smaller picture.
@@ -12,7 +14,7 @@ function artwork(kind) {
 }
 
 export async function loadCarton(kind,{renderer,scene,camera}) {
-  const url = new URL(`../assets/carton-${kind}.glb?v=1`, import.meta.url).href
+  const url = new URL(`../assets/carton-${shape(kind)}.glb?v=1`, import.meta.url).href
   const [file,picture] = await Promise.allSettled([
     new THREE.GLTFLoader().loadAsync(url), new THREE.TextureLoader().loadAsync(artwork(kind))
   ])
