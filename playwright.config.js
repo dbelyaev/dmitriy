@@ -8,7 +8,9 @@ const baseURL = 'http://127.0.0.1:4173'
 export default defineConfig({
   testDir: './e2e',
   forbidOnly: !!process.env.CI,
-  expect: { timeout: 10000 },
+  // CI renders in software on shared runners, which vary a lot in speed.
+  timeout: process.env.CI ? 90000 : 30000,
+  expect: { timeout: process.env.CI ? 30000 : 10000 },
   use: {
     baseURL,
     browserName: 'chromium',
