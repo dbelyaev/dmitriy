@@ -1,5 +1,5 @@
 import { t, translate, setLanguage } from './i18n.js?v=9'
-import { createScene } from './scene.js?v=12'
+import { createScene } from './scene.js?v=13'
 import { boxes } from './box.js?v=5'
 import { connectDevice } from './device.js?v=6'
 import { createPiezo } from './audio.js'
@@ -194,28 +194,33 @@ async function main() {
     showTools()
   }
   // The complete box only loads when someone wants to see it up close. Stay
-  // put until it is ready, and drop it if the visitor has moved on.
+  // put until it is ready. Anything else the visitor does meanwhile cancels it.
+  let boxLoad = null
+  function cancelBox() {
+    boxLoad = null
+    tools.removeAttribute('aria-busy')
+    say(null)
+  }
   async function showBox() {
-    const from = pose
-    if (!['table','inspect'].includes(from) || view.box.kind==='none') return
+    if (!['table','inspect'].includes(pose) || view.box.kind==='none') return
+    const load = boxLoad = {}
     say('boxLoading')
     tools.setAttribute('aria-busy','true')
-    let ready = false, failed = false
+    let failed = false
     try {
-      ready = await view.prepareBox()
+      await view.prepareBox()
     } catch (error) {
       failed = true
       console.warn('The box is unavailable',error)
     }
-    if (!ready && !failed) return
-    tools.removeAttribute('aria-busy')
-    say(failed ? 'boxError' : null,5000)
-    const stayed = pose===from && !document.hidden && !dialogOpen()
+    if (load!==boxLoad) return
+    cancelBox()
     if (failed) {
+      say('boxError',5000)
       if (pose==='inspect' && subject==='box') present('console')
-    } else if (!stayed) {
+    } else if (document.hidden || dialogOpen()) {
       if (pose==='table') view.releaseBox()
-    } else if (from==='table') fly('inspect','box')
+    } else if (pose==='table') fly('inspect','box')
     else present('box')
   }
 
@@ -226,8 +231,7 @@ async function main() {
     returnTo = entering ? pose : null
     pose = 'moving'
     back.hidden = guide.hidden = tools.hidden = true
-    say(null)
-    tools.removeAttribute('aria-busy')
+    cancelBox()
     inspect.setAttribute('aria-pressed',String(entering))
     inspect.dataset.i18nTitle = entering ? 'inspectEnd' : 'inspect'
     translate(inspect)
@@ -275,7 +279,10 @@ async function main() {
   for (const choice of subjects.querySelectorAll('button')) {
     choice.onclick = () => {
       if (choice.dataset.subject==='box') void showBox()
-      else present('console')
+      else {
+        cancelBox()
+        present('console')
+      }
     }
   }
   openBox.onclick = () => {
@@ -352,6 +359,7 @@ async function main() {
     boxChoices.removeAttribute('aria-busy')
     pressed(boxChoices,view.box.kind)
     canvas.dataset.box = view.box.kind
+    showTools()
     return failed ? 'failed' : 'ready'
   }
   for (const kind of boxes) {
@@ -367,11 +375,16 @@ async function main() {
       if (result==='failed') return
       save('box',kind)
       finishes.close()
-      showTools()
-      // Exchange an inspected box as well.
-      if (pose!=='inspect' || subject!=='box') return
-      if (kind==='none') present('console')
-      else void showBox()
+      // Exchange an inspected box as well, or one that is still on its way.
+      const inspected = pose==='inspect' && subject==='box'
+      if (!inspected && !boxLoad) return
+      if (kind!=='none') {
+        void showBox()
+        return
+      }
+      cancelBox()
+      if (inspected) present('console')
+      else if (pose==='table') view.releaseBox()
     }
     boxChoices.append(choice)
   }

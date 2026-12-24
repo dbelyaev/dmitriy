@@ -293,13 +293,21 @@ export async function createScene(canvas,finish) {
     Object.assign(daylight.shadow.camera,{left:-reach,right:reach,top:reach,bottom:-reach})
     daylight.shadow.camera.updateProjectionMatrix()
   }
-  // Resolves to false when a later request has replaced this one.
+  // Resolves to false when a later request has replaced this one. Asking twice
+  // for the same box shares one download.
   async function prepareBox() {
     const {kind} = box
-    if (carton?.kind===kind) return true
-    if (cartonPending===kind) return false
-    const request = ++cartonRequest
-    cartonPending = kind
+    if (carton?.kind===kind) {
+      forgetPending()
+      return true
+    }
+    if (cartonPending?.kind!==kind) {
+      const request = ++cartonRequest
+      cartonPending = {kind,ready:loadBox(kind,request)}
+    }
+    return cartonPending.ready
+  }
+  async function loadBox(kind,request) {
     let next = null
     try {
       next = await loadCarton(kind,{renderer,scene,camera:()=>camera})
@@ -321,9 +329,12 @@ export async function createScene(canvas,finish) {
     invalidate(true)
     return true
   }
-  function releaseBox() {
+  function forgetPending() {
     cartonRequest++
     cartonPending = null
+  }
+  function releaseBox() {
+    forgetPending()
     if (carton) scene.remove(carton.model)
     carton?.dispose()
     carton = null

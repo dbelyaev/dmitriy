@@ -397,6 +397,18 @@ test.describe('Close look at the box', () => {
     page.on('request',r=>{ if (/\/carton-[\w-]+\.(glb|webp)/.test(r.url())) list.push(r.url().match(/carton-([\w-]+\.\w+)/)[1]) })
     return list
   }
+  // Keeps a download waiting until the returned function lets it through.
+  const hold = async (page,url) => {
+    let release
+    const held = new Promise(resolve => { release = resolve })
+    await page.route(url,async route => { await held; await route.continue() })
+    return async () => {
+      const response = page.waitForResponse(url)
+      release()
+      await (await response).finished()
+      await page.waitForTimeout(500)
+    }
+  }
   const middle = async page => (await page.screenshot({clip:{x:150,y:90,width:350,height:220}})).toString('base64')
 
   test('Clicking the box opens the close look, dragging it only turns the camera', async ({page}) => {
@@ -481,6 +493,76 @@ test.describe('Close look at the box', () => {
     await expect(button(page,'Open the game')).toBeVisible()
   })
 
+  test('Returning to the console cancels a loading box, and another click brings it back', async ({page}) => {
+    const release = await hold(page,'**/carton-used.glb*')
+    await page.goto('/')
+    await ready(page)
+    await button(page,'Inspect the console').click()
+    await button(page,'Box').click()
+    await expect(page.locator('#notice')).toHaveText('Loading the box…')
+    await button(page,'Console').click()
+    await expect(page.locator('#notice')).toBeHidden()
+    await release()
+    await expect(button(page,'Console')).toHaveAttribute('aria-pressed','true')
+    await expect(button(page,'Open the box')).toBeHidden()
+    await button(page,'Box').click()
+    await expect(button(page,'Open the box')).toBeVisible()
+  })
+
+  test('A box asked for again during its download still appears', async ({page}) => {
+    const release = await hold(page,'**/carton-used.glb*')
+    await page.goto('/')
+    await ready(page)
+    await button(page,'Inspect the console').click()
+    for (const name of ['Box','Console','Box']) await button(page,name).click()
+    await expect(page.locator('#notice')).toHaveText('Loading the box…')
+    await release()
+    await expect(button(page,'Open the box')).toBeVisible()
+    await expect(page.locator('#notice')).toBeHidden()
+  })
+
+  test('Removing a loading box from the table does not open it', async ({page}) => {
+    const release = await hold(page,'**/carton-used.glb*')
+    await page.goto('/')
+    await ready(page)
+    await page.mouse.click(onDesk.x,onDesk.y)
+    await expect(page.locator('#notice')).toHaveText('Loading the box…')
+    await button(page,'Appearance').click()
+    await button(page,'No box').click()
+    await expect(page.locator('#notice')).toBeHidden()
+    await release()
+    await expect(button(page,'Open the game')).toBeVisible()
+    await expect(page.locator('#inspect-tools')).toBeHidden()
+  })
+
+  test('The box can be selected when it arrives during inspection', async ({page}) => {
+    const release = await hold(page,'**/box-elektroniks-used.glb*')
+    await page.goto('/')
+    await button(page,'Inspect the console').click()
+    await expect(page.locator('#inspect-hint')).toBeVisible()
+    await expect(page.locator('#subjects')).toBeHidden()
+    await release()
+    await button(page,'Box').click()
+    await expect(button(page,'Open the box')).toBeVisible()
+  })
+
+  test('Going back to the inspected box cancels its replacement', async ({page}) => {
+    const release = await hold(page,'**/carton-new.glb*')
+    await page.goto('/')
+    await ready(page)
+    await page.mouse.click(onDesk.x,onDesk.y)
+    await expect(button(page,'Open the box')).toBeVisible()
+    const used = await middle(page)
+    for (const name of ['Red, new','Cartoon, used']) {
+      await button(page,'Appearance').click()
+      await button(page,name).click()
+      await expect(page.locator('#finishes')).toBeHidden()
+    }
+    await release()
+    await expect(page.locator('#notice')).toBeHidden()
+    expect(await middle(page)).toBe(used)
+  })
+
   test.describe('With motion', () => {
     test.use({reducedMotion:'no-preference'})
 
@@ -554,7 +636,8 @@ test.describe('Close look at the box', () => {
       }
       await page.goto('/')
       const empty = await halfway('none')
-      expect(await compare(page,'difference',empty,await halfway('used'))).toBeLessThan(1)
+      // Frame timing alone makes a difference of about 2, a floating box over 10.
+      expect(await compare(page,'difference',empty,await halfway('used'))).toBeLessThan(5)
     })
 
     test('The lid opens again and again when a frame began before the click', async ({page}) => {
