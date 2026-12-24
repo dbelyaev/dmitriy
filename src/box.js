@@ -10,7 +10,7 @@ export const brightness = .4
 const fadeTime = 350
 
 async function load(kind,{renderer,scene,camera}) {
-  const url = new URL('../assets/box-'+kind+'.glb?v=2', import.meta.url).href
+  const url = new URL('../assets/box-'+kind+'.glb?v=3', import.meta.url).href
   const {scene:model} = await new THREE.GLTFLoader().loadAsync(url)
   const bounds = new THREE.Box3().setFromObject(model,true)
   model.position.set(place.x,place.y,-bounds.min.z)

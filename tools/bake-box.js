@@ -1,6 +1,6 @@
 // Optional offline rebuild of the box on the table, the complete box for the
 // close look and the thumbnails.
-// node tools/bake-box.js <avtoslalom-box/revisions/r04/build-001> [absolute-path-to-cwebp]
+// node tools/bake-box.js <avtoslalom-box/revisions/r05/build-001> [absolute-path-to-cwebp]
 // Requires Playwright Chromium and cwebp. The box on the table keeps only the
 // surfaces that its camera can see.
 import { chromium } from '@playwright/test'
@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import assert from 'node:assert/strict'
 import { boxes, place } from '../src/box.js'
-import { artworkWidths, shape } from '../src/carton.js'
+import { artworkWidths, card, shape } from '../src/carton.js'
 import { repack } from './carton-glb.js'
 
 const [source,cwebp='cwebp'] = process.argv.slice(2)
@@ -268,10 +268,20 @@ try {
     writeFileSync(join(root,'assets',`box-${kind}.glb`),glb)
     console.log(`${kind}: ${print.length+board.length} of ${triangles.length} triangles, ${textureWidth} × ${pixels} texture (${picture.length} bytes), ${glb.length} bytes`)
     const full = repack(gltf,view)
-    const carton = pack(full.gltf,full.binary), name = `carton-${shape(kind)}.glb`
-    assert.ok(!shapes.has(name) || shapes.get(name).equals(carton),name+' differs between the prints')
-    shapes.set(name,carton)
-    writeFileSync(join(root,'assets',name),carton)
+    const name = `carton-${shape(kind)}.glb`
+    const paper = full.gltf.materials.find(m=>m.name==='board').pbrMetallicRoughness
+    if (card[kind]) {
+      // The page colours the card itself, so that both prints can share a model.
+      const linear = [1,3,5].map(i=>parseInt(card[kind].slice(i,i+2),16)/255).map(x=>x<=.04045 ? x/12.92 : ((x+.055)/1.055)**2.4)
+      assert.ok(linear.every((x,i)=>Math.abs(x-paper.baseColorFactor[i])<1e-4),kind+' card differs from src/carton.js')
+      delete paper.baseColorFactor
+      shapes.set(name,pack(full.gltf,full.binary))
+    } else {
+      const carton = pack(full.gltf,full.binary)
+      delete paper.baseColorFactor
+      assert.ok(shapes.get(name)?.equals(pack(full.gltf,full.binary)),name+' differs between the prints')
+      writeFileSync(join(root,'assets',name),carton)
+    }
     const artwork = join(temp,kind+'.jpg')
     writeFileSync(artwork,image)
     for (const width of artworkWidths) {
