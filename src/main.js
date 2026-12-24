@@ -319,7 +319,7 @@ async function main() {
   $('nav').hidden = guide.hidden = false
   // The game is ready to play, so the box can follow.
   const saved = readName('box')
-  chooseBox(boxes.includes(saved) ? saved : boxes[0])
+  void chooseBox(boxes.includes(saved) ? saved : boxes[0])
 }
 
 try {

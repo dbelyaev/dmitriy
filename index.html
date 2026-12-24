@@ -9,11 +9,11 @@
   <meta name="theme-color" content="#33180d">
   <title>dmitriy.io</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=7">
+  <link rel="stylesheet" href="style.css?v=8">
   <link rel="modulepreload" href="vendor/three.min.js?v=3">
   <link rel="modulepreload" href="src/strings.js?v=7">
   <script type="module" src="src/i18n.js?v=7"></script>
-  <script type="module" src="src/main.js?v=7"></script>
+  <script type="module" src="src/main.js?v=8"></script>
 </head>
 <body>
   <main>
@@ -86,10 +86,14 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
     </button></form>
     <h2 id="finish-title" data-i18n="finishTitle">Appearance</h2>
-    <h3 id="finish-console" data-i18n="finishConsole">Console</h3>
-    <div id="choices" class="choices" role="group" aria-labelledby="finish-console"></div>
-    <h3 id="finish-box" data-i18n="finishBox">Box</h3>
-    <div id="boxes" class="choices" role="group" aria-labelledby="finish-box"></div>
+    <fieldset>
+      <legend data-i18n="finishConsole">Console</legend>
+      <div id="choices" class="choices"></div>
+    </fieldset>
+    <fieldset>
+      <legend data-i18n="finishBox">Box</legend>
+      <div id="boxes" class="choices"></div>
+    </fieldset>
     <p id="box-error" role="alert" data-i18n="boxError" hidden>Could not load the box. Try again.</p>
   </dialog>
   <dialog id="instructions" aria-labelledby="title">

@@ -180,8 +180,9 @@ kbd { display:inline-block; border:1px solid #7b684c; border-bottom-width:2px; b
   border-radius: 18px;
 }
 #finish-title { color: inherit; font-size: 18px; margin: 0 0 16px }
-#finishes h3 { font-size: 14px; font-weight: 500; margin: 0 0 10px; opacity: .75 }
-#finishes h3:not(:first-of-type) { margin-top: 18px }
+#finishes fieldset { border: 0; margin: 0; padding: 0; min-width: 0 }
+#finishes fieldset + fieldset { margin-top: 18px }
+#finishes legend { font-size: 14px; font-weight: 500; margin: 0 0 10px; padding: 0; color: #fff5ddbf }
 #box-error { margin: 12px 0 0 }
 .choices { display: grid; gap: 10px }
 #choices { grid-template-columns: repeat(4, 1fr) }

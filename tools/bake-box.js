@@ -207,7 +207,7 @@ async function crop([src,parts,width,pixels,atlas]) {
 
 // Same view, 5:3 frame and vertical stack as assets/variations.webp.
 async function thumbnails([urls,width,height]) {
-  const THREE = await import('/vendor/three.min.js')
+  const THREE = await import('./vendor/three.min.js')
   const sheet = document.createElement('canvas')
   sheet.width = width; sheet.height = height*urls.length
   const canvas = document.createElement('canvas')
@@ -236,12 +236,12 @@ const temp = mkdtempSync(join(tmpdir(),'bake-box-'))
 const browser = await chromium.launch({args:['--enable-unsafe-swiftshader']})
 try {
   const page = await browser.newPage()
-  await page.route('http://bake.local/**',route=>{
+  await page.route('https://bake.local/**',route=>{
     const {pathname} = new URL(route.request().url())
     if (pathname==='/') return route.fulfill({contentType:'text/html',body:'<!doctype html>'})
     return route.fulfill({path:pathname.startsWith('/source/') ? join(source,pathname.slice(8)) : join(root,pathname)})
   })
-  await page.goto('http://bake.local/')
+  await page.goto('https://bake.local/')
   const webp = (png,output,quality) => {
     const input = join(temp,'input.png')
     writeFileSync(input,Buffer.from(png,'base64'))
