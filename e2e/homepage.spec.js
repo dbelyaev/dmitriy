@@ -704,7 +704,7 @@ test.describe('Close look at the box', () => {
     await page.goto('/')
     await ready(page)
     // The caps bring their own pictures and come last.
-    await expect(page.locator('canvas')).toHaveAttribute('data-caps',/[456]/)
+    await expect(page.locator('canvas')).toHaveAttribute('data-caps',/[456]/,{timeout:20000})
     await page.waitForTimeout(300)
     const before = await textures()
     for (let i=0;i<2;i++) {

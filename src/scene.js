@@ -104,7 +104,9 @@ export async function createScene(canvas,finish) {
   // Two held things change places one after the other. `waiting` comes in once
   // `held` is out of the picture, and only then moves into video memory.
   let waiting = null, exchange = null, away = 0
-  const lid = {amount:0,motion:null}
+  let waitingArrived = null
+  // `open` is where the lid is going, `amount` where it is now.
+  const lid = {open:false,amount:0,motion:null}
   const heldRotation = model.quaternion.clone()
   let turning = null
   const boxView = new THREE.Vector3(), centre = new THREE.Vector3()
@@ -155,6 +157,7 @@ export async function createScene(canvas,finish) {
     install(waiting)
     waiting = null
     exchange = {from:1,to:0,start:now}
+    waitingArrived?.()
   }
   function updateTurn(now) {
     const t = elapsed(now,turning.start,520)
@@ -391,6 +394,7 @@ export async function createScene(canvas,finish) {
     next.upload()
     next.model.visible = false
     if (changed) {
+      lid.open = false
       lid.amount = 0
       lid.motion = null
       if (swap) resetView()
@@ -418,16 +422,19 @@ export async function createScene(canvas,finish) {
     held?.dispose()
     held = null
     swap = lid.amount = away = 0
+    lid.open = false
     lid.motion = swapping = exchange = turning = null
     choose('console')
   }
-  // Bring another thing into the close look without leaving it.
-  function present(kind) {
+  // Bring another thing into the close look without leaving it. Calls `arrived`
+  // if it first had to wait for the previous one to leave.
+  function present(kind,arrived) {
     if (kind==='console') forgetPending()
     if (kind===subject && !waiting) return
     choose(kind)
     targetScale = 1
     if (waiting) {
+      waitingArrived = arrived
       swapping = swap<1 ? {from:swap,to:1,start:performance.now()} : null
       exchange = {from:away,to:1,start:performance.now()}
       invalidate(true)
@@ -444,6 +451,7 @@ export async function createScene(canvas,finish) {
   }
   function openBox(open) {
     const to = open ? 1 : 0
+    lid.open = open
     // Turn the box around if its opening end points away.
     const hidden = open && boxView.set(1,0,0).applyQuaternion(heldRotation).z<.15
     lid.motion = {from:lid.amount,to,start:performance.now(),turnFrom:hidden ? heldRotation.clone() : null}
@@ -495,6 +503,6 @@ export async function createScene(canvas,finish) {
     model, variations, finish:chosen.name, box, get camera() { return camera },
     get frames() { return renderer.info.render.frame },
     invalidate, hit, fly, orbit, atTable, pauseOrbit, rotate, magnify,
-    caps, prepare, release, present, openBox, flip, get held() { return held }
+    caps, prepare, release, present, openBox, flip, get held() { return held }, get boxOpen() { return lid.open }
   }
 }

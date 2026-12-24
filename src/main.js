@@ -70,7 +70,6 @@ async function main() {
   let pose = 'table'
   let returnTo = null
   let subject = 'console'
-  let boxOpen = false
   const enabled = () => pose==='close' && !document.hidden && !dialogOpen()
   const inspecting = () => pose==='inspect' && !document.hidden && !dialogOpen()
   const device = connectDevice(view,canvas,{ enabled, inspecting, select, button, back:zoomOut })
@@ -190,13 +189,15 @@ async function main() {
       choice.setAttribute('aria-pressed',String(choice.dataset.subject===subject))
     }
     openBox.hidden = subject!=='box'
-    openBox.dataset.i18n = boxOpen ? 'boxClose' : 'boxOpen'
+    openBox.dataset.i18n = view.boxOpen ? 'boxClose' : 'boxOpen'
     translate(openBox)
     capTools.hidden = subject!=='cap'
+    // The buttons wait until the previous thing has left the picture.
+    openBox.disabled = capTools.disabled = view.held?.kind!==subject
     if (subject==='cap') capNumber.textContent = view.caps.items[capSlot].id
   }
   function present(kind) {
-    view.present(kind)
+    view.present(kind,showTools)
     subject = kind
     showTools()
   }
@@ -232,7 +233,6 @@ async function main() {
       if (pose==='table') view.release()
       return
     }
-    if (kind==='cap') boxOpen = false
     if (pose==='table') fly('inspect',kind)
     else present(kind)
   }
@@ -272,7 +272,6 @@ async function main() {
     view.fly(target,() => {
       pose = target
       subject = entering ? kind : 'console'
-      boxOpen = false
       showTools()
       back.hidden = pose!=='close'
       approach.hidden = pose!=='table'
@@ -318,8 +317,7 @@ async function main() {
     }
   }
   openBox.onclick = () => {
-    boxOpen = !boxOpen
-    view.openBox(boxOpen)
+    view.openBox(!view.boxOpen)
     showTools()
   }
   $('#cap-previous').onclick = () => void changeCap(-1)

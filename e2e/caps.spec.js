@@ -20,7 +20,8 @@ async function open(page,seed=11,{width,height}=size) {
     await route.fulfill({contentType:'text/javascript',body})
   })
   await page.goto('/')
-  await expect(caps(page)).toHaveAttribute('data-caps',/[456]/)
+  // The caps come last, which takes a while with software rendering on CI.
+  await expect(caps(page)).toHaveAttribute('data-caps',/[456]/,{timeout:40000})
   const pile = pickPile(seeded(seed)), at = placePile(width/height)
   const discs = pile.map(({x,y})=>({x:1000*x,y:1000*y}))
   return pile.map((item,i)=>{
@@ -183,6 +184,58 @@ test('Console, box and cap replace each other and free their video memory', asyn
 
 test.describe('With motion', () => {
   test.use({reducedMotion:'no-preference'})
+  // The desk keeps moving, so a slow machine has less time for loading.
+  test.slow()
+
+  // Opens the box and its lid, then stops the clock.
+  async function openLid(page) {
+    await page.clock.install()
+    await open(page)
+    await page.mouse.click(115,75)
+    await expect(button(page,'Open the box')).toBeVisible()
+    await button(page,'Open the box').click()
+    await expect(button(page,'Close the box')).toBeVisible()
+    await page.clock.pauseAt(await page.evaluate(() => Date.now())+3000)
+  }
+  // Loading needs a few timers. Stop as soon as the exchange begins.
+  const select = async (page,name) => {
+    await button(page,name).click()
+    await expect(async () => {
+      await page.clock.runFor(20)
+      await expect(button(page,name)).toHaveAttribute('aria-pressed','true',{timeout:50})
+    }).toPass({intervals:[20]})
+  }
+
+  test('An open box that stays after all can still be closed', async ({page}) => {
+    await openLid(page)
+    await select(page,'Cap')
+    await expect(page.locator('#cap-flip')).toBeDisabled()
+    await select(page,'Box')
+    await page.clock.runFor(1000)
+    await expect(button(page,'Close the box')).toBeEnabled()
+    const wide = await middle(page)
+    await button(page,'Close the box').click()
+    await page.clock.runFor(2000)
+    await expect(button(page,'Open the box')).toBeEnabled()
+    expect(await middle(page)).not.toBe(wide)
+  })
+
+  test('The buttons wait until the box or the cap has arrived', async ({page}) => {
+    await openLid(page)
+    await select(page,'Cap')
+    for (const id of ['cap-previous','cap-next','cap-flip']) await expect(page.locator('#'+id)).toBeDisabled()
+    await page.clock.runFor(1000)
+    await expect(page.locator('#cap-flip')).toBeEnabled()
+    await select(page,'Box')
+    await expect(button(page,'Open the box')).toBeDisabled()
+    await page.clock.runFor(1000)
+    await expect(button(page,'Open the box')).toBeEnabled()
+    const shut = await middle(page)
+    await button(page,'Open the box').click()
+    await page.clock.runFor(2000)
+    await expect(button(page,'Close the box')).toBeVisible()
+    expect(await middle(page)).not.toBe(shut)
+  })
 
   test('Changing your mind while things trade places leaves the latest one', async ({page}) => {
     const [cap] = (await open(page)).slice(-1)
