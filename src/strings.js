@@ -331,6 +331,11 @@ const messages = {
     nb: 'Flytt kameraet tilbake. Løpet fortsetter når du går tilbake til spillet.',
     ru: 'Отдалите камеру. Заезд продолжится, когда вы вернётесь к игре.'
   },
+  manualFps: {
+    en: 'Show or hide the number of frames drawn per second. It is 0 while the picture is still.',
+    nb: 'Vis eller skjul antall bilder tegnet per sekund. Det er 0 når bildet står stille.',
+    ru: 'Показать или скрыть число кадров в секунду. Пока картинка неподвижна, оно равно 0.'
+  },
   prizes: {
     en: 'All lives are restored at 200, 500, 1000, 1200, 1500, 2200 and 2500 points. A new lap begins after 2999.',
     nb: 'Ved 200, 500, 1000, 1200, 1500, 2200 og 2500 poeng får du tilbake alle liv. Etter 2999 begynner en ny runde.',

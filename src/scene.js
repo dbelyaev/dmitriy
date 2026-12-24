@@ -400,6 +400,7 @@ export async function createScene(canvas,finish) {
   reduced.addEventListener('change',() => invalidate())
   return {
     model, variations, finish:chosen.name, box, get camera() { return camera },
+    get frames() { return renderer.info.render.frame },
     invalidate, hit, fly, orbit, atTable, pauseOrbit, rotate, magnify,
     prepareBox, releaseBox, present, openBox
   }

@@ -1,5 +1,5 @@
-import { t, translate, setLanguage } from './i18n.js?v=9'
-import { createScene } from './scene.js?v=13'
+import { t, translate, setLanguage } from './i18n.js?v=10'
+import { createScene } from './scene.js?v=14'
 import { boxes } from './box.js?v=5'
 import { connectDevice } from './device.js?v=6'
 import { createPiezo } from './audio.js'
@@ -389,6 +389,26 @@ async function main() {
     boxChoices.append(choice)
   }
   pressed(boxChoices,'none')
+
+  // Counts the frames that were really drawn, not those the screen could show.
+  const fps = $('#fps')
+  let fpsTimer
+  function toggleFps() {
+    clearInterval(fpsTimer)
+    fps.hidden = !fps.hidden
+    if (fps.hidden) return
+    let time = performance.now(), frames = view.frames
+    fps.textContent = '… FPS'
+    fpsTimer = setInterval(() => {
+      const now = performance.now()
+      fps.textContent = Math.round(1000*(view.frames-frames)/(now-time))+' FPS'
+      time = now
+      frames = view.frames
+    },500)
+  }
+  window.addEventListener('keydown',e => {
+    if (e.code==='KeyF' && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey) toggleFps()
+  })
 
   function clockTick() {
     if (document.hidden) return

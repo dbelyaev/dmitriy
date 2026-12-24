@@ -30,6 +30,20 @@ test('WebGL draws the tabletop and the device opens when clicked', async ({page}
   await expect(approach).toBeVisible()
 })
 
+test('F shows and hides the frame rate', async ({page}) => {
+  await page.goto('/')
+  await expect(page.locator('#loading')).toBeHidden()
+  const fps = page.locator('#fps')
+  await expect(fps).toBeHidden()
+  // The camera sways over the table, so frames keep coming.
+  await page.keyboard.press('f')
+  await expect(fps).toHaveText(/^[1-9]\d* FPS$/)
+  await page.keyboard.press('Control+f')
+  await expect(fps).toBeVisible()
+  await page.keyboard.press('f')
+  await expect(fps).toBeHidden()
+})
+
 test.describe('Touch-enabled browser', () => {
   test.use({hasTouch:true, reducedMotion:'reduce'})
 

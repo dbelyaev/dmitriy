@@ -9,11 +9,11 @@
   <meta name="theme-color" content="#33180d">
   <title>dmitriy.io</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=10">
+  <link rel="stylesheet" href="style.css?v=11">
   <link rel="modulepreload" href="vendor/three.min.js?v=4">
-  <link rel="modulepreload" href="src/strings.js?v=9">
-  <script type="module" src="src/i18n.js?v=9"></script>
-  <script type="module" src="src/main.js?v=15"></script>
+  <link rel="modulepreload" href="src/strings.js?v=10">
+  <script type="module" src="src/i18n.js?v=10"></script>
+  <script type="module" src="src/main.js?v=16"></script>
 </head>
 <body>
   <main>
@@ -88,6 +88,7 @@
         <button data-key="right" data-i18n="right">Right &nbsp; →</button>
       </div>
     </div>
+    <p id="fps" aria-hidden="true" hidden></p>
     <noscript data-i18n="noscript">Enable JavaScript to play.</noscript>
   </main>
   <dialog id="finishes" aria-labelledby="finish-title">
@@ -129,6 +130,8 @@
       <dd data-i18n="manualSettings">The small buttons under the bell and the clock face set the alarm and the clock. The left arrow changes hours, the right one minutes. Start (ЗАПУСК) saves. Pressing the button under the bell again turns the alarm off.</dd>
       <dt><kbd>Esc</kbd></dt>
       <dd data-i18n="manualEsc">Move the camera back. The race continues when you return to the game.</dd>
+      <dt><kbd>F</kbd></dt>
+      <dd data-i18n="manualFps">Show or hide the number of frames drawn per second. It is 0 while the picture is still.</dd>
     </dl>
     <p class="prizes" data-i18n="prizes">All lives are restored at 200, 500, 1000, 1200, 1500, 2200 and 2500 points. A new lap begins after 2999.</p>
   </dialog>
