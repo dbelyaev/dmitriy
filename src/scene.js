@@ -5,7 +5,7 @@ import { createTable } from './table.js?v=6'
 import { TableOrbit } from './orbit.js'
 import { DeskBox, brightness, place } from './box.js?v=6'
 import { loadCarton } from './carton.js?v=6'
-import { DeskCaps, brightness as capBrightness, createCapUniforms } from './caps.js?v=1'
+import { DeskCaps, brightness as capBrightness, createCapUniforms } from './caps.js?v=2'
 
 function studio(renderer,polished=false) {
   const w = 512, h = 256

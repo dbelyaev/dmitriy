@@ -21,7 +21,9 @@ const deskWidth = () => faceWidths[Math.min(screen.width,screen.height)<600 ? 0 
 // The table and the caps read the same list, so shadows need no extra pass.
 export function createCapUniforms() {
   return {
-    caps:{value:Array.from({length:capacity},()=>new THREE.Vector4())},
+    // The fourth number is the strength of the shadow. It has to start at 0,
+    // because a smaller pile leaves some places unused.
+    caps:{value:Array.from({length:capacity},()=>new THREE.Vector4(0,0,0,0))},
     capSlopes:{value:Array.from({length:capacity},()=>new THREE.Vector2())},
     pile:{value:new THREE.Vector2()}
   }

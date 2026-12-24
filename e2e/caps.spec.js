@@ -51,6 +51,34 @@ test('Every cap in the pile opens up close and returns', async ({page}) => {
   await expect.poll(async () => (await page.screenshot({clip:{x:0,y:200,width:260,height:200}})).toString('base64')).toBe(desk)
 })
 
+test('Nothing on the desk shades the cap in the close look', async ({browser}) => {
+  // On a narrow screen the pile lies closest to the middle.
+  const window = {width:412,height:680}
+  const seeds = [4,5,6].map(count=>{
+    let seed = 1
+    while (pickPile(seeded(seed)).length!==count) seed++
+    return seed
+  })
+  const look = async (seed,shadows) => {
+    const context = await browser.newContext({viewport:window,screen:window})
+    const page = await context.newPage()
+    if (!shadows) await page.route('**/src/caps.js*',async route => {
+      const source = await readFile(new URL('../src/caps.js',import.meta.url),'utf8')
+      const body = source.replace('outgoingLight *= mix(.4,1.,capped.x)*capped.y;','')
+      expect(body).not.toBe(source)
+      await route.fulfill({contentType:'text/javascript',body})
+    })
+    const pile = await open(page,seed,window), top = pile.at(-1)
+    await page.mouse.click(top.x,top.y)
+    await expect(number(page)).toHaveText(String(top.id))
+    await expect(button(page,'Cap')).toHaveAttribute('aria-pressed','true')
+    const picture = await page.screenshot({clip:{x:40,y:180,width:332,height:330}})
+    await context.close()
+    return picture.toString('base64')
+  }
+  for (const seed of seeds) expect(await look(seed,true)===await look(seed,false)).toBe(true)
+})
+
 test('The pile only loads the faces that lie up, small ones on phones', async ({browser}) => {
   for (const [screen,width] of [[{width:390,height:844},256],[{width:1280,height:800},512]]) {
     const context = await browser.newContext({viewport:size,screen})

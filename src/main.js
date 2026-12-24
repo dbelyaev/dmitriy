@@ -1,5 +1,5 @@
 import { t, translate, setLanguage } from './i18n.js?v=11'
-import { createScene } from './scene.js?v=15'
+import { createScene } from './scene.js?v=16'
 import { boxes } from './box.js?v=6'
 import { designs } from './pile.js?v=1'
 import { connectDevice } from './device.js?v=7'
