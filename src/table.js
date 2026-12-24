@@ -1,8 +1,9 @@
-import * as THREE from '../vendor/three.min.js?v=4'
+import * as THREE from '../vendor/three.min.js?v=5'
+import { shadeCaps } from './pile.js?v=1'
 
 // One continuous plane in the model's XY coordinates. All camera poses
 // look down, so even a very wide window never sees the edge of the desk.
-export async function createTable() {
+export async function createTable(capUniforms) {
   const walnut = new URL('../assets/walnut.webp?v=2', import.meta.url).href
   const wood = await new THREE.TextureLoader().loadAsync(walnut)
   wood.colorSpace = THREE.SRGBColorSpace
@@ -13,7 +14,8 @@ export async function createTable() {
     uniforms: {
       wood: { value: wood }, opacity: { value: 1 },
       // Centre, then cosine and sine of the box on the desk.
-      box: { value: [0,0,1,0] }, boxOpacity: { value: 0 }
+      box: { value: [0,0,1,0] }, boxOpacity: { value: 0 },
+      ...capUniforms
     },
     vertexShader: `
       varying vec2 desk;
@@ -27,6 +29,7 @@ export async function createTable() {
       uniform vec4 box;
       uniform float boxOpacity;
       varying vec2 desk;
+      ${shadeCaps}
 
       // Rounded footprint in metres. A large window to the left casts
       // a soft penumbra across the lacquer, plus a tight contact shadow.
@@ -57,6 +60,9 @@ export async function createTable() {
         float boxed=max(0.,carton(p));
         contact*=1.-boxOpacity*(.7*exp(-boxed*420.)+.12*exp(-boxed*90.));
         shadow=min(shadow,mix(1.,smoothstep(-.007,.008,carton(p-vec2(.0112,-.0099))),boxOpacity));
+        vec2 capped=shadeCaps(vec3(p,0.),0);
+        shadow=min(shadow,capped.x);
+        contact*=capped.y;
         float light=.59+.48*exp(-45.*dot(p+vec2(.098,-.02),p+vec2(.098,-.02)));
         vec3 diffuse = walnut*light*vec3(.92,.81,.75)*mix(.35,1.,shadow);
 

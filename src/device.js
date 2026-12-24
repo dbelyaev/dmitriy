@@ -1,5 +1,5 @@
-import * as THREE from '../vendor/three.min.js?v=4'
-import { createDisplay } from './lcd.js?v=3'
+import * as THREE from '../vendor/three.min.js?v=5'
+import { createDisplay } from './lcd.js?v=4'
 
 const keys = {
   ArrowLeft:'left', ArrowRight:'right', KeyA:'game_a', KeyB:'game_b',
@@ -239,7 +239,7 @@ export function connectDevice(view,canvas,{enabled,inspecting,select,button,back
     e.preventDefault()
     if (e.repeat) return
     if (!enabled()) {
-      if (id==='start') select('console')
+      if (id==='start') select({kind:'console'})
       return
     }
     press(e.code,id)

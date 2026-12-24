@@ -9,16 +9,16 @@
   <meta name="theme-color" content="#33180d">
   <title>dmitriy.io</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=11">
-  <link rel="modulepreload" href="vendor/three.min.js?v=4">
-  <link rel="modulepreload" href="src/strings.js?v=10">
-  <script type="module" src="src/i18n.js?v=10"></script>
-  <script type="module" src="src/main.js?v=16"></script>
+  <link rel="stylesheet" href="style.css?v=12">
+  <link rel="modulepreload" href="vendor/three.min.js?v=5">
+  <link rel="modulepreload" href="src/strings.js?v=11">
+  <script type="module" src="src/i18n.js?v=11"></script>
+  <script type="module" src="src/main.js?v=17"></script>
 </head>
 <body>
   <main>
     <h1 class="sr-only" data-i18n="heading">Elektronika IM-23 Autoslalom (АВТОСЛАЛОМ)</h1>
-    <canvas aria-label="Autoslalom. Drag to turn the camera. Click the console or press Enter to get closer to the game. Click the box to inspect it." data-i18n-label="canvas"></canvas>
+    <canvas aria-label="Autoslalom. Drag to turn the camera. Click the console or press Enter to get closer to the game. Click the box or a cap to inspect it." data-i18n-label="canvas"></canvas>
     <output id="loading" data-i18n="loading">Loading…</output>
     <button id="back" aria-label="Back" data-i18n-label="back" hidden>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>
@@ -69,8 +69,20 @@
         <legend class="sr-only" data-i18n="subjects">Inspect</legend>
         <button data-subject="console" aria-pressed="true" data-i18n="finishConsole">Console</button>
         <button data-subject="box" aria-pressed="false" data-i18n="finishBox">Box</button>
+        <button data-subject="cap" aria-pressed="false" data-i18n="subjectCap" hidden>Cap</button>
       </fieldset>
       <button id="open-box" data-i18n="boxOpen" hidden>Open the box</button>
+      <fieldset id="cap-tools" hidden>
+        <legend class="sr-only" data-i18n="capDesign">Cap design</legend>
+        <button id="cap-previous" aria-label="Previous design" data-i18n-label="capPrevious" title="Previous design" data-i18n-title="capPrevious">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>
+        </button>
+        <output id="cap-number"></output>
+        <button id="cap-next" aria-label="Next design" data-i18n-label="capNext" title="Next design" data-i18n-title="capNext">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
+        </button>
+        <button id="cap-flip" data-i18n="capFlip">Turn over</button>
+      </fieldset>
     </div>
     <div id="guide" hidden>
       <output id="notice" data-i18n="boxLoading" hidden>Loading the box…</output>
@@ -111,9 +123,9 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
     </button></form>
     <h2 id="title" data-i18n="title">Autoslalom (АВТОСЛАЛОМ)</h2>
-    <p data-i18n="manualCamera">Drag with a mouse or finger to turn the camera over the table. Click the console to get closer or the box to inspect it.</p>
+    <p data-i18n="manualCamera">Drag with a mouse or finger to turn the camera over the table. Click the console to get closer, or the box or a cap to inspect it.</p>
     <p data-i18n="manualFinish">Press the palette to choose the case, the faceplate and the box on the table. The race is paused while you choose. Your choice is remembered on this device.</p>
-    <p data-i18n="manualInspect">The cube button lets you inspect the console and the box from all sides and pauses the race. Switch between them at the top of the screen, where you can also open the box. Turn them with a mouse, a finger or the arrow keys. Zoom with the scroll wheel, two fingers or the + and − keys. To return, press the cube again or press Esc.</p>
+    <p data-i18n="manualInspect">The cube button lets you inspect the console, the box and the caps from all sides and pauses the race. Switch between them at the top of the screen, where you can also open the box, turn a cap over and change its design. Turn them with a mouse, a finger or the arrow keys. Zoom with the scroll wheel, two fingers or the + and − keys. To return, press the cube again or press Esc.</p>
     <p data-i18n="manualKeys">Use the console buttons with a mouse, by touch or with the Tab key. Press Enter or Space to activate the selected button. You score a point for every row you pass. You have three lives.</p>
     <dl>
       <dt><kbd>A</kbd> <kbd>B</kbd></dt>

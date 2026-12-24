@@ -1,4 +1,4 @@
-import { digits, lanes, obstacle } from './lcd.js?v=3'
+import { digits, lanes, obstacle } from './lcd.js?v=4'
 
 const scoreDigits = n => digits(String(n).padStart(4,' '))
 

@@ -1,5 +1,8 @@
 import { defineConfig } from '@playwright/test'
 
+// The short default queue of http.server drops connections when several pages
+// load at once.
+const server = 'import http.server as h; h.ThreadingHTTPServer.request_queue_size = 128; h.test(h.SimpleHTTPRequestHandler, h.ThreadingHTTPServer, port=4173, bind=\'127.0.0.1\')'
 const baseURL = 'http://127.0.0.1:4173'
 
 export default defineConfig({
@@ -14,7 +17,8 @@ export default defineConfig({
     launchOptions: { args: ['--enable-unsafe-swiftshader'] }
   },
   webServer: {
-    command: 'python3 -m http.server 4173 --bind 127.0.0.1 --directory dist',
+    command: `python3 -c "${server}"`,
+    cwd: 'dist',
     url: baseURL,
     stderr: 'ignore'
   }
