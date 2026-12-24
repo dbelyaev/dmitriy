@@ -9,23 +9,23 @@
   <meta name="theme-color" content="#33180d">
   <title>dmitriy.io</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=6">
-  <link rel="modulepreload" href="vendor/three.min.js?v=3">
-  <link rel="modulepreload" href="src/strings.js?v=6">
-  <script type="module" src="src/i18n.js?v=6"></script>
-  <script type="module" src="src/main.js?v=6"></script>
+  <link rel="stylesheet" href="style.css?v=11">
+  <link rel="modulepreload" href="vendor/three.min.js?v=4">
+  <link rel="modulepreload" href="src/strings.js?v=10">
+  <script type="module" src="src/i18n.js?v=10"></script>
+  <script type="module" src="src/main.js?v=16"></script>
 </head>
 <body>
   <main>
     <h1 class="sr-only" data-i18n="heading">Elektronika IM-23 Autoslalom (АВТОСЛАЛОМ)</h1>
-    <canvas aria-label="Autoslalom. Drag to turn the camera. Click the console or press Enter to get closer to the game." data-i18n-label="canvas"></canvas>
+    <canvas aria-label="Autoslalom. Drag to turn the camera. Click the console or press Enter to get closer to the game. Click the box to inspect it." data-i18n-label="canvas"></canvas>
     <output id="loading" data-i18n="loading">Loading…</output>
     <button id="back" aria-label="Back" data-i18n-label="back" hidden>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>
       <span data-i18n="back">Back</span>
     </button>
     <nav hidden aria-label="Game settings" data-i18n-label="settings">
-      <button id="finish" aria-label="Console finish" data-i18n-label="finish" title="Console finish" data-i18n-title="finish" aria-haspopup="dialog" aria-controls="finishes">
+      <button id="finish" aria-label="Appearance" data-i18n-label="finish" title="Appearance" data-i18n-title="finish" aria-haspopup="dialog" aria-controls="finishes">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M12 3a9 9 0 1 0 0 18h1a2 2 0 0 0 1.6-3.2 2 2 0 0 1 1.6-3.2h1.3c2.2 0 3.5-1.3 3.5-3.5C21 6.6 17 3 12 3Z"/>
           <g fill="currentColor" stroke="none"><circle cx="7" cy="13" r="1.4"/><circle cx="9" cy="8.5" r="1.4"/><circle cx="14" cy="7.5" r="1.4"/><circle cx="17" cy="11" r="1.4"/></g>
@@ -64,7 +64,16 @@
         <button data-key="right" aria-label="Add a minute" data-i18n-label="addMinute" aria-keyshortcuts="ArrowRight"></button>
       </div>
     </fieldset>
+    <div id="inspect-tools" hidden>
+      <fieldset id="subjects">
+        <legend class="sr-only" data-i18n="subjects">Inspect</legend>
+        <button data-subject="console" aria-pressed="true" data-i18n="finishConsole">Console</button>
+        <button data-subject="box" aria-pressed="false" data-i18n="finishBox">Box</button>
+      </fieldset>
+      <button id="open-box" data-i18n="boxOpen" hidden>Open the box</button>
+    </div>
     <div id="guide" hidden>
+      <output id="notice" data-i18n="boxLoading" hidden>Loading the box…</output>
       <button id="approach">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3.5 20 13l-7 1.1L9.8 21Z"/></svg>
         <span data-i18n="approach">Open the game</span>
@@ -79,23 +88,32 @@
         <button data-key="right" data-i18n="right">Right &nbsp; →</button>
       </div>
     </div>
+    <p id="fps" aria-hidden="true" hidden></p>
     <noscript data-i18n="noscript">Enable JavaScript to play.</noscript>
   </main>
   <dialog id="finishes" aria-labelledby="finish-title">
-    <form method="dialog"><button aria-label="Close finish picker" data-i18n-label="finishClose">
+    <form method="dialog"><button aria-label="Close appearance picker" data-i18n-label="finishClose">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
     </button></form>
-    <h2 id="finish-title" data-i18n="finishTitle">Finish</h2>
-    <div id="choices"></div>
+    <h2 id="finish-title" data-i18n="finishTitle">Appearance</h2>
+    <fieldset>
+      <legend data-i18n="finishConsole">Console</legend>
+      <div id="choices" class="choices"></div>
+    </fieldset>
+    <fieldset>
+      <legend data-i18n="finishBox">Box</legend>
+      <div id="boxes" class="choices"></div>
+    </fieldset>
+    <p id="box-error" role="alert" data-i18n="boxError" hidden>Could not load the box. Try again.</p>
   </dialog>
   <dialog id="instructions" aria-labelledby="title">
     <form method="dialog"><button aria-label="Close instructions" data-i18n-label="close" autofocus>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
     </button></form>
     <h2 id="title" data-i18n="title">Autoslalom (АВТОСЛАЛОМ)</h2>
-    <p data-i18n="manualCamera">Drag with a mouse or finger to turn the camera over the table. Click the console to get closer.</p>
-    <p data-i18n="manualFinish">Press the palette to choose the case and the faceplate. The race is paused while you choose.</p>
-    <p data-i18n="manualInspect">The cube button lets you inspect the console from all sides and pauses the race. Turn it with a mouse, a finger or the arrow keys. Zoom with the scroll wheel, two fingers or the + and − keys. To return, press the cube again or press Esc.</p>
+    <p data-i18n="manualCamera">Drag with a mouse or finger to turn the camera over the table. Click the console to get closer or the box to inspect it.</p>
+    <p data-i18n="manualFinish">Press the palette to choose the case, the faceplate and the box on the table. The race is paused while you choose. Your choice is remembered on this device.</p>
+    <p data-i18n="manualInspect">The cube button lets you inspect the console and the box from all sides and pauses the race. Switch between them at the top of the screen, where you can also open the box. Turn them with a mouse, a finger or the arrow keys. Zoom with the scroll wheel, two fingers or the + and − keys. To return, press the cube again or press Esc.</p>
     <p data-i18n="manualKeys">Use the console buttons with a mouse, by touch or with the Tab key. Press Enter or Space to activate the selected button. You score a point for every row you pass. You have three lives.</p>
     <dl>
       <dt><kbd>A</kbd> <kbd>B</kbd></dt>
@@ -112,6 +130,8 @@
       <dd data-i18n="manualSettings">The small buttons under the bell and the clock face set the alarm and the clock. The left arrow changes hours, the right one minutes. Start (ЗАПУСК) saves. Pressing the button under the bell again turns the alarm off.</dd>
       <dt><kbd>Esc</kbd></dt>
       <dd data-i18n="manualEsc">Move the camera back. The race continues when you return to the game.</dd>
+      <dt><kbd>F</kbd></dt>
+      <dd data-i18n="manualFps">Show or hide the number of frames drawn per second. It is 0 while the picture is still.</dd>
     </dl>
     <p class="prizes" data-i18n="prizes">All lives are restored at 200, 500, 1000, 1200, 1500, 2200 and 2500 points. A new lap begins after 2999.</p>
   </dialog>

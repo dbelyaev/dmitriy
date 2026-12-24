@@ -1,4 +1,4 @@
-import * as THREE from '../vendor/three.min.js?v=3'
+import * as THREE from '../vendor/three.min.js?v=4'
 import { createDisplay } from './lcd.js?v=3'
 
 const keys = {
@@ -103,7 +103,7 @@ export function connectDevice(view,canvas,{enabled,inspecting,select,button,back
       id:e.pointerId, x:e.clientX, y:e.clientY,
       span:Math.min(canvas.clientWidth,canvas.clientHeight),
       threshold:e.pointerType==='touch' ? 8 : 5,
-      hit:view.hitsModel(e), dragged:false
+      hit:view.hit(e), dragged:false
     }
     canvas.setPointerCapture(e.pointerId)
     view.orbit.hold()
@@ -120,12 +120,12 @@ export function connectDevice(view,canvas,{enabled,inspecting,select,button,back
   }
   function finishOrbit(id,cancelled) {
     if (gesture?.id!==id) return
-    const zoom = !cancelled && !gesture.dragged && gesture.hit && view.atTable()
+    const hit = !cancelled && !gesture.dragged && view.atTable() ? gesture.hit : null
     gesture = null
     view.orbit.release(performance.now())
     view.invalidate()
     canvas.style.cursor = 'grab'
-    if (zoom) select()
+    if (hit) select(hit)
   }
 
   // The inspection gesture is independent of the spring-loaded desk orbit.
@@ -160,7 +160,7 @@ export function connectDevice(view,canvas,{enabled,inspecting,select,button,back
       return
     }
     if (e.pointerType!=='mouse') return
-    if (view.atTable()) canvas.style.cursor = view.hitsModel(e) ? 'pointer' : 'grab'
+    if (view.atTable()) canvas.style.cursor = view.hit(e) ? 'pointer' : 'grab'
     else canvas.style.cursor = enabled() && pick(e) ? 'pointer' : 'default'
   })
   canvas.addEventListener('pointerdown', e => {
@@ -239,7 +239,7 @@ export function connectDevice(view,canvas,{enabled,inspecting,select,button,back
     e.preventDefault()
     if (e.repeat) return
     if (!enabled()) {
-      if (id==='start') select()
+      if (id==='start') select('console')
       return
     }
     press(e.code,id)

@@ -30,6 +30,20 @@ test('WebGL draws the tabletop and the device opens when clicked', async ({page}
   await expect(approach).toBeVisible()
 })
 
+test('F shows and hides the frame rate', async ({page}) => {
+  await page.goto('/')
+  await expect(page.locator('#loading')).toBeHidden()
+  const fps = page.locator('#fps')
+  await expect(fps).toBeHidden()
+  // The camera sways over the table, so frames keep coming.
+  await page.keyboard.press('f')
+  await expect(fps).toHaveText(/^[1-9]\d* FPS$/)
+  await page.keyboard.press('Control+f')
+  await expect(fps).toBeVisible()
+  await page.keyboard.press('f')
+  await expect(fps).toBeHidden()
+})
+
 test.describe('Touch-enabled browser', () => {
   test.use({hasTouch:true, reducedMotion:'reduce'})
 
@@ -218,12 +232,12 @@ test.describe('Touch-enabled browser', () => {
 test.describe('Console finishes', () => {
   test.use({reducedMotion:'reduce',hasTouch:true})
 
-  test('All finishes change the device in place and reload restores light grey', async ({page}) => {
+  test('All finishes change the device in place and reload keeps the last one', async ({page}) => {
     const requests = []
-    page.on('request',r=>{ if (r.url().includes('.glb')) requests.push(r.url()) })
+    page.on('request',r=>{ if (r.url().includes('/avtoslalom.glb')) requests.push(r.url()) })
     await page.setViewportSize({width:390,height:844})
     await page.goto('/')
-    const palette = button(page,'Оформление приставки')
+    const palette = button(page,'Оформление')
     const choices = page.locator('#choices button')
     const selected = page.locator('#choices [aria-pressed=true]')
     await expect(selected).toHaveAttribute('data-variation','original-light-grey')
@@ -244,13 +258,16 @@ test.describe('Console finishes', () => {
     expect(images.size).toBe(8)
     expect(requests).toHaveLength(1)
     await page.reload()
+    await expect(selected).toHaveAttribute('data-variation','autoslalom-rally-red')
+    await page.evaluate(() => localStorage.setItem('im23.finish','unknown'))
+    await page.reload()
     await expect(selected).toHaveAttribute('data-variation','original-light-grey')
   })
 
   test('Selection pauses the start grid and Escape leaves inspection active', async ({page}) => {
     await page.clock.install()
     await page.goto('/')
-    const palette = button(page,'Оформление приставки')
+    const palette = button(page,'Оформление')
     await button(page,'Нажмите на игру').click()
     await button(page,'Игра А').click()
     await freezeClock(page)
@@ -272,6 +289,487 @@ test.describe('Console finishes', () => {
   })
 })
 
+test.describe('Box on the table', () => {
+  test.use({locale:'en',reducedMotion:'reduce'})
+  const box = page => page.locator('canvas')
+  const chosen = page => page.locator('#boxes [aria-pressed=true]')
+  const choose = async (page,name) => {
+    await button(page,'Appearance').click()
+    await button(page,name).click()
+  }
+
+  test('Every box and no box switch in place and survive a reload', async ({page}) => {
+    const requests = []
+    page.on('request',r=>{ if (/\/box-[\w-]+\.glb/.test(r.url())) requests.push(r.url().match(/box-([\w-]+)\.glb/)[1]) })
+    await page.setViewportSize({width:900,height:600})
+    await page.goto('/')
+    const corner = async () => (await page.screenshot({clip:{x:0,y:0,width:260,height:140}})).toString('base64')
+    const images = new Set()
+    await expect(box(page)).toHaveAttribute('data-box','elektroniks-used')
+    images.add(await corner())
+    for (const [name,kind] of [['Cartoon, new','elektroniks-new'],['Red, used','used']]) {
+      await choose(page,name)
+      await expect(box(page)).toHaveAttribute('data-box',kind)
+      images.add(await corner())
+    }
+    await choose(page,'Red, new')
+    await expect(page.locator('#finishes')).toBeHidden()
+    await expect(box(page)).toHaveAttribute('data-box','new')
+    images.add(await corner())
+    await page.reload()
+    await expect(box(page)).toHaveAttribute('data-box','new')
+    await expect(chosen(page)).toHaveAttribute('data-variation','new')
+    expect(requests).toEqual(['elektroniks-used','elektroniks-new','used','new','new'])
+    await choose(page,'No box')
+    await expect(box(page)).toHaveAttribute('data-box','none')
+    images.add(await corner())
+    expect(images.size).toBe(5)
+    await page.reload()
+    await expect(box(page)).toHaveAttribute('data-box','none')
+    await page.waitForLoadState('networkidle')
+    expect(requests).toHaveLength(5)
+  })
+
+  test('The latest choice wins while a slower box is loading', async ({page}) => {
+    let release
+    const held = new Promise(resolve => { release = resolve })
+    await page.route('**/box-new.glb*',async route => { await held; await route.continue() })
+    await page.goto('/')
+    await expect(box(page)).toHaveAttribute('data-box','elektroniks-used')
+    await choose(page,'Red, new')
+    await expect(page.locator('#boxes')).toHaveAttribute('aria-busy','true')
+    await button(page,'No box').click()
+    await expect(page.locator('#finishes')).toBeHidden()
+    const response = page.waitForResponse('**/box-new.glb*')
+    release()
+    await (await response).finished()
+    await page.waitForTimeout(500)
+    await expect(box(page)).toHaveAttribute('data-box','none')
+    await expect(chosen(page)).toHaveAttribute('data-variation','none')
+  })
+
+  test('A box that fails to load leaves the game playable and can be retried', async ({page}) => {
+    await page.route('**/box-elektroniks-used.glb*',route=>route.fulfill({body:'broken'}))
+    await page.goto('/')
+    await expect(box(page)).toHaveAttribute('data-box','none')
+    await choose(page,'Cartoon, used')
+    await expect(page.locator('#box-error')).toBeVisible()
+    await expect(chosen(page)).toHaveAttribute('data-variation','none')
+    await page.unroute('**/box-elektroniks-used.glb*')
+    await button(page,'Cartoon, used').click()
+    await expect(box(page)).toHaveAttribute('data-box','elektroniks-used')
+    await expect(page.locator('#finishes')).toBeHidden()
+    await button(page,'Open the game').click()
+    await button(page,'Game A (игра А)').click()
+    await expect(page.locator('#status')).toContainText('speed 1')
+  })
+
+  test('An outdated choice does not hide the failure of the latest one', async ({page}) => {
+    let release
+    const held = new Promise(resolve => { release = resolve })
+    await page.addInitScript(() => localStorage.setItem('im23.box','none'))
+    await page.route('**/box-used.glb*',async route => { await held; await route.continue() })
+    await page.route('**/box-new.glb*',route=>route.fulfill({body:'broken'}))
+    await page.goto('/')
+    await button(page,'Appearance').click()
+    await button(page,'Red, used').click()
+    await button(page,'Red, new').click()
+    await expect(page.locator('#box-error')).toBeVisible()
+    const response = page.waitForResponse('**/box-used.glb*')
+    release()
+    await (await response).finished()
+    await page.waitForTimeout(500)
+    await expect(page.locator('#box-error')).toBeVisible()
+    await expect(chosen(page)).toHaveAttribute('data-variation','none')
+  })
+
+  test('Every choice can be reached on small screens', async ({page}) => {
+    await page.goto('/')
+    for (const [width,height] of [[390,844],[844,390],[320,568],[1280,800]]) {
+      await page.setViewportSize({width,height})
+      await button(page,'Appearance').click()
+      await expect(page.locator('#finishes')).toBeInViewport({ratio:1})
+      for (const name of ['Light grey','Rally','Cartoon, used','Red, new','No box']) {
+        await button(page,name).scrollIntoViewIfNeeded()
+        // Scrolling stops on whole pixels and can clip a fraction of one.
+        await expect(button(page,name)).toBeInViewport({ratio:.98})
+      }
+      const overflow = await page.locator('#finishes').evaluate(e=>e.scrollWidth-e.clientWidth)
+      expect(overflow).toBe(0)
+      await page.keyboard.press('Escape')
+    }
+  })
+})
+
+test.describe('Close look at the box', () => {
+  // A small window keeps software rendering quick on CI runners.
+  test.use({locale:'en',reducedMotion:'reduce',viewport:{width:640,height:400},screen:{width:1280,height:800}})
+  const ready = page => expect(page.locator('canvas')).toHaveAttribute('data-box',/used|new/)
+  const onDesk = {x:115,y:75}
+  const loads = page => {
+    const list = []
+    page.on('request',r=>{ if (/\/carton-[\w-]+\.(glb|webp)/.test(r.url())) list.push(r.url().match(/carton-([\w-]+\.\w+)/)[1]) })
+    return list
+  }
+  // Keeps a download waiting until the returned function lets it through.
+  const hold = async (page,url) => {
+    let release
+    const held = new Promise(resolve => { release = resolve })
+    await page.route(url,async route => { await held; await route.continue() })
+    return async () => {
+      const response = page.waitForResponse(url)
+      release()
+      await (await response).finished()
+      await page.waitForTimeout(500)
+    }
+  }
+  const middle = async page => (await page.screenshot({clip:{x:150,y:90,width:350,height:220}})).toString('base64')
+
+  test('Clicking the box opens the close look, dragging it only turns the camera', async ({page}) => {
+    const requests = loads(page)
+    await page.goto('/')
+    await ready(page)
+    await page.mouse.move(onDesk.x,onDesk.y)
+    await page.mouse.down()
+    await page.mouse.move(onDesk.x+60,onDesk.y)
+    await page.mouse.move(onDesk.x,onDesk.y)
+    await page.mouse.up()
+    await expect(button(page,'Open the game')).toBeVisible()
+    expect(requests).toEqual([])
+
+    await page.mouse.click(onDesk.x,onDesk.y)
+    await expect(button(page,'Box')).toHaveAttribute('aria-pressed','true')
+    expect(requests.sort()).toEqual(['elektroniks-used-2048.webp','used.glb'])
+    const shut = await middle(page)
+    await button(page,'Open the box').click()
+    await expect(button(page,'Close the box')).toBeVisible()
+    await expect.poll(() => middle(page)).not.toBe(shut)
+    await button(page,'Close the box').click()
+    await expect.poll(() => middle(page)).toBe(shut)
+
+    await page.keyboard.press('Escape')
+    await expect(button(page,'Open the game')).toBeVisible()
+    await expect(page.locator('#inspect-tools')).toBeHidden()
+    await page.locator('canvas').click()
+    await expect(button(page,'Game A (игра А)')).toBeVisible()
+  })
+
+  test('The keyboard reaches the box from a paused race and Escape resumes it', async ({page}) => {
+    await page.clock.install()
+    await page.goto('/')
+    await ready(page)
+    await button(page,'Open the game').click()
+    await button(page,'Game A (игра А)').click()
+    await freezeClock(page)
+    await button(page,'Start (ЗАПУСК)').click()
+    await button(page,'Inspect the console').press('Enter')
+    await page.clock.runFor(100)
+    await expect(button(page,'Console')).toHaveAttribute('aria-pressed','true')
+    await expect(button(page,'Open the box')).toBeHidden()
+    await button(page,'Box').press('Enter')
+    await expect(async () => {
+      await page.clock.runFor(100)
+      await expect(button(page,'Open the box')).toBeVisible({timeout:100})
+    }).toPass()
+    await expect(button(page,'Box')).toBeFocused()
+    await page.keyboard.press('Tab')
+    await expect(button(page,'Open the box')).toBeFocused()
+    await page.keyboard.press('Space')
+    await expect(button(page,'Close the box')).toBeFocused()
+    await page.clock.fastForward(7000)
+    await page.keyboard.press('Escape')
+    await page.clock.runFor(100)
+    await expect(button(page,'Back')).toBeVisible()
+    await expect(button(page,'Inspect the console')).toBeFocused()
+    await expect(page.locator('#status')).toHaveText('On your marks!')
+    await page.clock.fastForward(3300)
+    await expect(page.locator('#status')).toHaveText('Get set!')
+  })
+
+  test('Another choice replaces the inspected box and no box leaves the console', async ({page}) => {
+    const requests = loads(page)
+    await page.goto('/')
+    await ready(page)
+    await page.mouse.click(onDesk.x,onDesk.y)
+    await expect(button(page,'Open the box')).toBeVisible()
+    const used = await middle(page)
+    await button(page,'Appearance').click()
+    await button(page,'Red, new').click()
+    // The box downloads after the dialog closes.
+    await expect(page.locator('#finishes')).toBeHidden()
+    await expect(page.locator('#notice')).toBeHidden()
+    await expect.poll(() => middle(page)).not.toBe(used)
+    expect(requests).toContain('new.glb')
+    await button(page,'Appearance').click()
+    await button(page,'No box').click()
+    await expect(page.locator('#subjects')).toBeHidden()
+    await expect(button(page,'Open the box')).toBeHidden()
+    await expect(page.locator('#inspect-hint')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(button(page,'Open the game')).toBeVisible()
+  })
+
+  test('Returning to the console cancels a loading box, and another click brings it back', async ({page}) => {
+    const release = await hold(page,'**/carton-used.glb*')
+    await page.goto('/')
+    await ready(page)
+    await button(page,'Inspect the console').click()
+    await button(page,'Box').click()
+    await expect(page.locator('#notice')).toHaveText('Loading the box…')
+    await button(page,'Console').click()
+    await expect(page.locator('#notice')).toBeHidden()
+    await release()
+    await expect(button(page,'Console')).toHaveAttribute('aria-pressed','true')
+    await expect(button(page,'Open the box')).toBeHidden()
+    await button(page,'Box').click()
+    await expect(button(page,'Open the box')).toBeVisible()
+  })
+
+  test('A box asked for again during its download still appears', async ({page}) => {
+    const release = await hold(page,'**/carton-used.glb*')
+    await page.goto('/')
+    await ready(page)
+    await button(page,'Inspect the console').click()
+    for (const name of ['Box','Console','Box']) await button(page,name).click()
+    await expect(page.locator('#notice')).toHaveText('Loading the box…')
+    await release()
+    await expect(button(page,'Open the box')).toBeVisible()
+    await expect(page.locator('#notice')).toBeHidden()
+  })
+
+  test('Removing a loading box from the table does not open it', async ({page}) => {
+    const release = await hold(page,'**/carton-used.glb*')
+    await page.goto('/')
+    await ready(page)
+    await page.mouse.click(onDesk.x,onDesk.y)
+    await expect(page.locator('#notice')).toHaveText('Loading the box…')
+    await button(page,'Appearance').click()
+    await button(page,'No box').click()
+    await expect(page.locator('#notice')).toBeHidden()
+    await release()
+    await expect(button(page,'Open the game')).toBeVisible()
+    await expect(page.locator('#inspect-tools')).toBeHidden()
+  })
+
+  test('The box can be selected when it arrives during inspection', async ({page}) => {
+    const release = await hold(page,'**/box-elektroniks-used.glb*')
+    await page.goto('/')
+    await button(page,'Inspect the console').click()
+    await expect(page.locator('#inspect-hint')).toBeVisible()
+    await expect(page.locator('#subjects')).toBeHidden()
+    await release()
+    await button(page,'Box').click()
+    await expect(button(page,'Open the box')).toBeVisible()
+  })
+
+  test('Going back to the inspected box cancels its replacement', async ({page}) => {
+    const release = await hold(page,'**/carton-new.glb*')
+    await page.goto('/')
+    await ready(page)
+    await page.mouse.click(onDesk.x,onDesk.y)
+    await expect(button(page,'Open the box')).toBeVisible()
+    const used = await middle(page)
+    for (const name of ['Red, new','Cartoon, used']) {
+      await button(page,'Appearance').click()
+      await button(page,name).click()
+      await expect(page.locator('#finishes')).toBeHidden()
+    }
+    await release()
+    await expect(page.locator('#notice')).toBeHidden()
+    expect(await middle(page)).toBe(used)
+  })
+
+  test.describe('With motion', () => {
+    test.use({reducedMotion:'no-preference'})
+
+    // Jump between the frames that matter instead of drawing them all.
+    const inspectBox = async page => {
+      await page.clock.install()
+      await page.goto('/')
+      await ready(page)
+      await freezeClock(page)
+      // The box fades in over a few frames, however long each one takes.
+      for (let i=0;i<8;i++) await page.clock.runFor(50)
+      await page.mouse.click(onDesk.x,onDesk.y)
+      await expect(async () => {
+        await page.clock.fastForward(1100)
+        await expect(button(page,'Open the box')).toBeVisible({timeout:100})
+      }).toPass()
+    }
+    // Decodes pictures inside of the page and measures their pixels.
+    const compare = (page,measure,...pictures) => page.evaluate(async ([kind,texts]) => {
+      const pixels = await Promise.all(texts.map(async text => {
+        const bytes = Uint8Array.from(atob(text),c=>c.charCodeAt(0))
+        const image = await createImageBitmap(new Blob([bytes]))
+        const context = new OffscreenCanvas(image.width,image.height).getContext('2d')
+        context.drawImage(image,0,0)
+        return context.getImageData(0,0,image.width,image.height).data
+      }))
+      if (kind==='difference') {
+        const [a,b] = pixels
+        return a.reduce((sum,value,k)=>sum+Math.abs(value-b[k]),0)/a.length
+      }
+      // The share of bare board without any print.
+      const [data] = pixels
+      let count = 0
+      for (let k=0;k<data.length;k+=4) {
+        const [r,g,b] = data.subarray(k,k+3)
+        if (r>110 && r-g<40 && g>b) count++
+      }
+      return count/(data.length/4)
+    },[measure,pictures])
+
+    test('The box lands exactly where it rests on the table', async ({page}) => {
+      await inspectBox(page)
+      await page.locator('#inspect').click()
+      const corner = async () => (await page.screenshot({clip:{x:0,y:0,width:235,height:115}})).toString('base64')
+      // The return takes a second. Compare its end with the resting box.
+      await page.clock.fastForward(985)
+      await expect(button(page,'Open the game')).toBeHidden()
+      const landing = await corner()
+      await page.clock.fastForward(60)
+      await expect(button(page,'Open the game')).toBeVisible()
+      // The artwork has another resolution. A box in the wrong place gives about 20.
+      expect(await compare(page,'difference',landing,await corner())).toBeLessThan(3)
+    })
+
+    test('The box on the table fades out together with the desk', async ({page}) => {
+      await page.clock.install()
+      await page.addInitScript(() => sessionStorage.box && localStorage.setItem('im23.box',sessionStorage.box))
+      const halfway = async kind => {
+        await page.evaluate(name => { sessionStorage.box = name },kind)
+        await page.clock.resume()
+        await page.reload()
+        await expect(page.locator('canvas')).toHaveAttribute('data-box',kind)
+        await freezeClock(page)
+        for (let i=0;i<8;i++) await page.clock.runFor(50)
+        await page.locator('#inspect').click()
+        // The desk has just gone, but the camera is still on its way.
+        await page.clock.runFor(20)
+        await page.clock.fastForward(380)
+        await page.clock.runFor(20)
+        return (await page.screenshot({clip:{x:0,y:0,width:235,height:115}})).toString('base64')
+      }
+      await page.goto('/')
+      const empty = await halfway('none')
+      // Frame timing alone makes a difference of about 2, a floating box over 10.
+      expect(await compare(page,'difference',empty,await halfway('used'))).toBeLessThan(5)
+    })
+
+    test('The lid opens again and again when a frame began before the click', async ({page}) => {
+      // Bare board stands out from the red print, but not from the white one.
+      await page.addInitScript(() => localStorage.setItem('im23.box','used'))
+      await inspectBox(page)
+      // Frame timestamps can be older than the input handled just before them.
+      await page.evaluate(() => {
+        const request = window.requestAnimationFrame.bind(window)
+        window.requestAnimationFrame = callback => request(now => callback(now-40))
+      })
+      const toggle = async name => {
+        await button(page,name).click()
+        await page.clock.runFor(20)
+        await page.clock.fastForward(2000)
+        await page.clock.runFor(20)
+      }
+      // The inside of an open box adds bare board to the picture.
+      const board = async () => compare(page,'board',await middle(page))
+      const shut = await board()
+      for (let i=0;i<2;i++) {
+        await toggle('Open the box')
+        expect(await board()).toBeGreaterThan(shut+.05)
+        await toggle('Close the box')
+        expect(await board()).toBeCloseTo(shut,2)
+      }
+    })
+  })
+
+  test('Every visit to the box gives its video memory back', async ({page}) => {
+    await page.addInitScript(() => {
+      const gl = WebGL2RenderingContext.prototype
+      const {createTexture,deleteTexture} = gl
+      window.textures = new Set()
+      gl.createTexture = function() {
+        const texture = createTexture.call(this)
+        window.textures.add(texture)
+        return texture
+      }
+      gl.deleteTexture = function(texture) {
+        window.textures.delete(texture)
+        deleteTexture.call(this,texture)
+      }
+    })
+    const textures = () => page.evaluate(() => window.textures.size)
+    await page.goto('/')
+    await ready(page)
+    await page.waitForTimeout(300)
+    const before = await textures()
+    for (let i=0;i<2;i++) {
+      await page.mouse.click(onDesk.x,onDesk.y)
+      await button(page,'Open the box').click()
+      await expect.poll(textures).toBeGreaterThan(before)
+      await page.keyboard.press('Escape')
+      await expect(button(page,'Open the game')).toBeVisible()
+      await expect.poll(textures).toBe(before)
+      // Nothing may return with the following frames.
+      await page.waitForTimeout(300)
+      expect(await textures()).toBe(before)
+    }
+  })
+
+  test('A failed download stays on the desk and a second click retries', async ({page}) => {
+    await page.route('**/carton-used.glb*',route=>route.fulfill({body:'broken'}))
+    await page.goto('/')
+    await ready(page)
+    await page.mouse.click(onDesk.x,onDesk.y)
+    await expect(page.locator('#notice')).toHaveText('Could not load the box. Try again.')
+    await expect(page.locator('#inspect-tools')).toBeHidden()
+    await page.unroute('**/carton-used.glb*')
+    await page.mouse.click(onDesk.x,onDesk.y)
+    await expect(button(page,'Open the box')).toBeVisible()
+  })
+
+  test('Opening the game while the box loads is not interrupted', async ({page}) => {
+    let release
+    const held = new Promise(resolve => { release = resolve })
+    await page.route('**/carton-used.glb*',async route => { await held; await route.continue() })
+    await page.goto('/')
+    await ready(page)
+    await page.mouse.click(onDesk.x,onDesk.y)
+    await expect(page.locator('#notice')).toHaveText('Loading the box…')
+    await page.keyboard.press('Enter')
+    await expect(button(page,'Game A (игра А)')).toBeVisible()
+    const response = page.waitForResponse('**/carton-used.glb*')
+    release()
+    await (await response).finished()
+    await page.waitForTimeout(500)
+    await expect(button(page,'Game A (игра А)')).toBeVisible()
+    await expect(page.locator('#inspect-tools')).toBeHidden()
+    await page.keyboard.press('Escape')
+    await page.mouse.click(onDesk.x,onDesk.y)
+    await expect(button(page,'Open the box')).toBeVisible()
+  })
+
+  test('The controls fit small screens in every language', async ({page}) => {
+    await page.goto('/')
+    await ready(page)
+    await page.mouse.click(onDesk.x,onDesk.y)
+    await expect(page.locator('#open-box')).toBeVisible()
+    for (const [width,height] of [[390,844],[844,390],[320,568],[720,900],[1280,800]]) {
+      await page.setViewportSize({width,height})
+      for (const [language,label] of [['English','Open the box'],['Norsk bokmål','Åpne esken'],['Русский','Открыть коробку']]) {
+        await page.locator('#language').click()
+        await button(page,language).click()
+        await expect(page.locator('#open-box')).toHaveText(label)
+        const covered = await page.evaluate(() => [...document.querySelectorAll('#inspect-tools button, nav button')].filter(e => {
+          const {x,y,width:w,height:h} = e.getBoundingClientRect()
+          return [[x+3,y+h/2],[x+w-3,y+h/2],[x+w/2,y+h/2]].some(([a,b])=>!e.contains(document.elementFromPoint(a,b)))
+        }).map(e=>e.id || e.dataset.subject))
+        expect(covered,language+' at '+width+'×'+height).toEqual([])
+      }
+    }
+  })
+})
+
 test('The alarm setting controls the symbol below the digits while a mode is selected', async ({page}) => {
   await page.emulateMedia({reducedMotion:'reduce'})
   await page.setViewportSize({width:1190,height:860})
@@ -281,7 +779,8 @@ test('The alarm setting controls the symbol below the digits while a mode is sel
   const symbol = () => page.screenshot({clip:{x:340,y:350,width:65,height:66}})
   const off = await symbol()
   await page.keyboard.press('h')
-  await page.keyboard.press('ArrowRight')
+  // An hour ahead, so that it cannot ring if a minute passes during the test.
+  await page.keyboard.press('ArrowLeft')
   await page.keyboard.press('Space')
   await page.keyboard.press('t')
   await expect(page.locator('#status')).toContainText('Игра А')
@@ -338,7 +837,7 @@ test.describe('Norwegian browser', () => {
     await button(page,'Språk').click()
     await button(page,'English').click()
     await expect(status).toHaveText('On your marks!')
-    await button(page,'Console finish').click()
+    await button(page,'Appearance').click()
     await button(page,'Gold').click()
     await expect(page.locator('#finishes')).toBeHidden()
 

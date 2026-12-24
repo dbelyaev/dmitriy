@@ -8,6 +8,13 @@ const root = new URL('../', import.meta.url)
 test('Static resources contain actual files after Git LFS checkout', async () => {
   const files = [
     ['assets/avtoslalom.glb', 0, 'glTF'],
+    ['assets/box-elektroniks-new.glb', 0, 'glTF'],
+    ['assets/box-elektroniks-used.glb', 0, 'glTF'],
+    ['assets/box-new.glb', 0, 'glTF'],
+    ['assets/box-used.glb', 0, 'glTF'],
+    ['assets/box-variations.webp', 8, 'WEBP'],
+    ['assets/carton-new.glb', 0, 'glTF'],
+    ['assets/carton-used.glb', 0, 'glTF'],
     ['assets/piezo.wav', 8, 'WAVE'],
     ['assets/variations.webp', 8, 'WEBP'],
     ['assets/walnut.webp', 8, 'WEBP'],
@@ -82,5 +89,55 @@ test('The page and the GLB expose the same LCD and eight complete finishes', asy
     assert.deepEqual(mappings.flatMap(m=>m.variants),variants.map((_,i)=>i))
     assert.equal(mappings[0].material,primitive.material)
     assert.ok(mappings.every(m=>gltf.materials[m.material]))
+  }
+})
+
+test('All boxes stay light enough for phones', async () => {
+  const { boxes } = await import('../src/box.js')
+  for (const kind of boxes.filter(name=>name!=='none')) {
+    const bytes = await readFile(new URL(`assets/box-${kind}.glb`,root))
+    assert.ok(bytes.length<350_000,kind+' file size')
+    const gltf = JSON.parse(bytes.toString('utf8',20,20+bytes.readUInt32LE(12)))
+    const primitives = gltf.meshes.flatMap(mesh=>mesh.primitives)
+    assert.ok(primitives.length<=2,kind+' draw calls')
+    const indices = primitives.reduce((sum,p)=>sum+gltf.accessors[p.indices].count,0)
+    assert.ok(indices/3<10_000,kind+' triangles')
+    const [{bufferView}] = gltf.images
+    const start = 28+bytes.readUInt32LE(12)+(gltf.bufferViews[bufferView].byteOffset ?? 0)
+    // Lossy WebP without alpha starts with a VP8 frame header.
+    assert.equal(bytes.toString('latin1',start+8,start+16),'WEBPVP8 ')
+    const width = bytes.readUInt16LE(start+26) & 0x3fff, height = bytes.readUInt16LE(start+28) & 0x3fff
+    // Four bytes per pixel and a third more for the mipmaps.
+    assert.ok(width*height*4*4/3<20e6,kind+' GPU memory')
+  }
+})
+
+test('The complete boxes load quickly and open at the right end', async () => {
+  const { boxes } = await import('../src/box.js')
+  const { artworkWidths, shape } = await import('../src/carton.js')
+  for (const kind of boxes.filter(name=>name!=='none')) {
+    const bytes = await readFile(new URL(`assets/carton-${shape(kind)}.glb`,root))
+    const gltf = JSON.parse(bytes.toString('utf8',20,20+bytes.readUInt32LE(12)))
+    for (const width of artworkWidths) {
+      const picture = await readFile(new URL(`assets/carton-${kind}-${width}.webp`,root))
+      assert.equal(picture.toString('latin1',8,16),'WEBPVP8 ')
+      assert.equal(picture.readUInt16LE(26) & 0x3fff,width)
+      assert.ok(bytes.length+picture.length<1_200_000,`${kind} download with ${width} px artwork`)
+    }
+    // The page attaches the artwork by this name.
+    assert.deepEqual(gltf.materials.map(m=>m.name).sort(),['board','print'])
+    assert.equal(gltf.images,undefined)
+    const [clip,...others] = gltf.animations
+    assert.equal(others.length,0)
+    const times = clip.samplers.map(s=>gltf.accessors[s.input])
+    assert.ok(times.every(t=>t.min[0]===0 && t.max[0]===1),'The clip lasts one second')
+    const moving = new Set(clip.channels.map(c=>gltf.nodes[c.target.node].name))
+    for (const name of ['lid_back_4','lid_front_4','lid_flap_7','dust_right_top','dust_right_bottom']) {
+      assert.ok(moving.has(name),`${kind}: ${name} does not move`)
+    }
+    assert.ok(![...moving].some(name=>name.includes('left')),'The left end stays shut')
+    const lids = gltf.nodes.filter(n=>n.skin!==undefined)
+    assert.deepEqual(lids.map(n=>n.name).sort(),['lid_right_board','lid_right_print'])
+    for (const {joints} of gltf.skins) assert.ok(joints.length<=20,'Bones per vertex shader')
   }
 })

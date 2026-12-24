@@ -1,6 +1,7 @@
-import { t, translate, setLanguage } from './i18n.js?v=6'
-import { createScene } from './scene.js?v=5'
-import { connectDevice } from './device.js?v=5'
+import { t, translate, setLanguage } from './i18n.js?v=10'
+import { createScene } from './scene.js?v=14'
+import { boxes } from './box.js?v=5'
+import { connectDevice } from './device.js?v=6'
 import { createPiezo } from './audio.js'
 import { Race } from './race.js'
 import { Watch } from './clock.js?v=3'
@@ -16,6 +17,9 @@ function read(key, fallback, min=0, max=Number.MAX_SAFE_INTEGER) {
     if (stored !== null && Number.isSafeInteger(n) && n>=min && n<=max) return n
   } catch { /* Storage can be blocked, including on file URLs. */ }
   return fallback
+}
+function readName(key) {
+  try { return localStorage.getItem(prefix+key) } catch { return null }
 }
 function save(key, value) {
   try { localStorage.setItem(prefix+key, String(value)) } catch { /* Keep playing in memory. */ }
@@ -35,7 +39,7 @@ async function loadPiezo() {
 
 async function main() {
   const canvas = $('canvas')
-  const [view,piezo] = await Promise.all([createScene(canvas),loadPiezo()])
+  const [view,piezo] = await Promise.all([createScene(canvas,readName('finish')),loadPiezo()])
   const finishes = $('#finishes')
   const instructions = $('#instructions')
   const languages = $('#languages')
@@ -44,6 +48,10 @@ async function main() {
   const approach = $('#approach')
   const inspect = $('#inspect')
   const inspectHint = $('#inspect-hint')
+  const tools = $('#inspect-tools')
+  const subjects = $('#subjects')
+  const openBox = $('#open-box')
+  const notice = $('#notice')
   const back = $('#back')
   const status = $('#status')
   const steering = $('#steering')
@@ -58,9 +66,11 @@ async function main() {
   let muted = !!read('muted',0,0,1)
   let pose = 'table'
   let returnTo = null
+  let subject = 'console'
+  let boxOpen = false
   const enabled = () => pose==='close' && !document.hidden && !dialogOpen()
   const inspecting = () => pose==='inspect' && !document.hidden && !dialogOpen()
-  const device = connectDevice(view,canvas,{ enabled, inspecting, select:zoomIn, button, back:zoomOut })
+  const device = connectDevice(view,canvas,{ enabled, inspecting, select, button, back:zoomOut })
 
   function play(tone) {
     if (!muted) piezo.play(tone)
@@ -158,13 +168,70 @@ async function main() {
     sync()
   }
 
-  function fly(target) {
+  // A short message in place of the hint, for as long as asked.
+  let noticeTimer
+  function say(key,duration) {
+    clearTimeout(noticeTimer)
+    notice.hidden = !key
+    if (!key) return
+    notice.dataset.i18n = key
+    translate(notice)
+    if (duration) noticeTimer = setTimeout(say,duration)
+  }
+  function showTools() {
+    tools.hidden = pose!=='inspect'
+    subjects.hidden = view.box.kind==='none'
+    for (const choice of subjects.querySelectorAll('button')) {
+      choice.setAttribute('aria-pressed',String(choice.dataset.subject===subject))
+    }
+    openBox.hidden = subject!=='box'
+    openBox.dataset.i18n = boxOpen ? 'boxClose' : 'boxOpen'
+    translate(openBox)
+  }
+  function present(kind) {
+    view.present(kind)
+    subject = kind
+    showTools()
+  }
+  // The complete box only loads when someone wants to see it up close. Stay
+  // put until it is ready. Anything else the visitor does meanwhile cancels it.
+  let boxLoad = null
+  function cancelBox() {
+    boxLoad = null
+    tools.removeAttribute('aria-busy')
+    say(null)
+  }
+  async function showBox() {
+    if (!['table','inspect'].includes(pose) || view.box.kind==='none') return
+    const load = boxLoad = {}
+    say('boxLoading')
+    tools.setAttribute('aria-busy','true')
+    let failed = false
+    try {
+      await view.prepareBox()
+    } catch (error) {
+      failed = true
+      console.warn('The box is unavailable',error)
+    }
+    if (load!==boxLoad) return
+    cancelBox()
+    if (failed) {
+      say('boxError',5000)
+      if (pose==='inspect' && subject==='box') present('console')
+    } else if (document.hidden || dialogOpen()) {
+      if (pose==='table') view.releaseBox()
+    } else if (pose==='table') fly('inspect','box')
+    else present('box')
+  }
+
+  function fly(target,kind='console') {
     const transferFocus = document.activeElement?.matches('button:focus-visible')
     const entering = target==='inspect'
     const leaving = returnTo!==null
     returnTo = entering ? pose : null
     pose = 'moving'
-    back.hidden = guide.hidden = true
+    back.hidden = guide.hidden = tools.hidden = true
+    cancelBox()
     inspect.setAttribute('aria-pressed',String(entering))
     inspect.dataset.i18nTitle = entering ? 'inspectEnd' : 'inspect'
     translate(inspect)
@@ -173,6 +240,9 @@ async function main() {
     sync()
     view.fly(target,() => {
       pose = target
+      subject = entering ? kind : 'console'
+      boxOpen = false
+      showTools()
       back.hidden = pose!=='close'
       approach.hidden = pose!=='table'
       inspectHint.hidden = !entering
@@ -188,10 +258,14 @@ async function main() {
         const next = leaving ? inspect : viewButton
         next.focus({preventScroll:true})
       }
-    })
+    },kind)
   }
   function zoomIn() {
     if (pose==='table' && !dialogOpen()) fly('close')
+  }
+  function select(kind) {
+    if (kind==='box') void showBox()
+    else zoomIn()
   }
   function zoomOut() {
     if (returnTo) fly(returnTo)
@@ -202,6 +276,20 @@ async function main() {
     else if (pose!=='moving') fly('inspect')
   }
   approach.onclick = zoomIn
+  for (const choice of subjects.querySelectorAll('button')) {
+    choice.onclick = () => {
+      if (choice.dataset.subject==='box') void showBox()
+      else {
+        cancelBox()
+        present('console')
+      }
+    }
+  }
+  openBox.onclick = () => {
+    boxOpen = !boxOpen
+    view.openBox(boxOpen)
+    showTools()
+  }
   back.onclick = zoomOut
   function connectDialog(trigger,dialog) {
     trigger.onclick = () => {
@@ -235,22 +323,92 @@ async function main() {
 
   // The GLB's first variant is also its fallback for ordinary glTF viewers.
   const choices = $('#choices')
+  const pressed = (list,chosen) => {
+    for (const choice of list.children) choice.setAttribute('aria-pressed',String(choice.dataset.variation===chosen))
+  }
   for (const [index,variation] of view.variations.entries()) {
     const choice = document.createElement('button')
     choice.dataset.variation = variation.name
     choice.dataset.i18n = choice.dataset.i18nLabel = 'finish_'+variation.name.replaceAll('-','_')
     translate(choice)
-    choice.setAttribute('aria-pressed',String(index===0))
     choice.style.setProperty('--position',100*index/(view.variations.length-1)+'%')
     choice.onclick = () => {
       variation.apply()
       view.invalidate()
-      choices.querySelector('[aria-pressed=true]').setAttribute('aria-pressed','false')
-      choice.setAttribute('aria-pressed','true')
+      pressed(choices,variation.name)
+      save('finish',variation.name)
       finishes.close()
     }
     choices.append(choice)
   }
+  pressed(choices,view.finish)
+
+  const boxChoices = $('#boxes')
+  const boxError = $('#box-error')
+  // The picker shows the box that is really on the desk, even after a failure.
+  async function chooseBox(kind) {
+    boxError.hidden = true
+    boxChoices.setAttribute('aria-busy','true')
+    let failed = false
+    try {
+      if (!await view.box.choose(kind)) return 'replaced'
+    } catch (error) {
+      failed = true
+      console.warn('The box is unavailable',error)
+    }
+    boxChoices.removeAttribute('aria-busy')
+    pressed(boxChoices,view.box.kind)
+    canvas.dataset.box = view.box.kind
+    showTools()
+    return failed ? 'failed' : 'ready'
+  }
+  for (const kind of boxes) {
+    const choice = document.createElement('button')
+    choice.dataset.variation = kind
+    choice.dataset.i18n = choice.dataset.i18nLabel = 'box_'+kind
+    translate(choice)
+    choice.onclick = async () => {
+      const result = await chooseBox(kind)
+      // The message belongs to the latest choice only.
+      if (result==='replaced') return
+      boxError.hidden = result!=='failed'
+      if (result==='failed') return
+      save('box',kind)
+      finishes.close()
+      // Exchange an inspected box as well, or one that is still on its way.
+      const inspected = pose==='inspect' && subject==='box'
+      if (!inspected && !boxLoad) return
+      if (kind!=='none') {
+        void showBox()
+        return
+      }
+      cancelBox()
+      if (inspected) present('console')
+      else if (pose==='table') view.releaseBox()
+    }
+    boxChoices.append(choice)
+  }
+  pressed(boxChoices,'none')
+
+  // Counts the frames that were really drawn, not those the screen could show.
+  const fps = $('#fps')
+  let fpsTimer
+  function toggleFps() {
+    clearInterval(fpsTimer)
+    fps.hidden = !fps.hidden
+    if (fps.hidden) return
+    let time = performance.now(), frames = view.frames
+    fps.textContent = '… FPS'
+    fpsTimer = setInterval(() => {
+      const now = performance.now()
+      fps.textContent = Math.round(1000*(view.frames-frames)/(now-time))+' FPS'
+      time = now
+      frames = view.frames
+    },500)
+  }
+  window.addEventListener('keydown',e => {
+    if (e.code==='KeyF' && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey) toggleFps()
+  })
 
   function clockTick() {
     if (document.hidden) return
@@ -276,6 +434,9 @@ async function main() {
   sync()
   loading.hidden = true
   $('nav').hidden = guide.hidden = false
+  // The game is ready to play, so the box can follow.
+  const saved = readName('box')
+  void chooseBox(boxes.includes(saved) ? saved : boxes[0])
 }
 
 try {
