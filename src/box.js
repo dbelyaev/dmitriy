@@ -1,4 +1,4 @@
-import * as THREE from '../vendor/three.min.js?v=4'
+import * as THREE from '../vendor/three.min.js?v=5'
 
 // The carton lies face up behind the console, cropped by the edge of the window.
 // Metres on the desk and radians. The models only include the sides seen from here.

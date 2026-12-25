@@ -1,4 +1,4 @@
-import * as THREE from '../vendor/three.min.js?v=4'
+import * as THREE from '../vendor/three.min.js?v=5'
 
 // The complete box for the close look, with an inside and an opening end.
 // It is only in memory while someone inspects it.
@@ -68,10 +68,10 @@ export async function loadCarton(kind,{renderer,scene,camera}) {
     }
     const opened = measure(1), closed = measure(0)
     const bounds = closed.clone()
-    renderer.initTexture(map)
     await renderer.compileAsync(model,camera(),scene)
     return {
-      kind, model, bounds, dispose,
+      kind:'box', key:'box'+kind, model, bounds, dispose,
+      upload() { renderer.initTexture(map) },
       open(amount) {
         open(amount)
         bounds.min.lerpVectors(closed.min,opened.min,amount)

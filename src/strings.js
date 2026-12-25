@@ -7,9 +7,9 @@ const messages = {
     ru: 'Электроника ИМ-23 «Автослалом»'
   },
   canvas: {
-    en: 'Autoslalom. Drag to turn the camera. Click the console or press Enter to get closer to the game. Click the box to inspect it.',
-    nb: 'Autoslalom. Dra for å snu kameraet. Klikk på konsollen eller trykk Enter for å komme nærmere spillet. Klikk på esken for å undersøke den.',
-    ru: 'Автослалом. Потяните, чтобы повернуть камеру. Нажмите на корпус или Enter, чтобы приблизить игру. Нажмите на коробку, чтобы осмотреть её.'
+    en: 'Autoslalom. Drag to turn the camera. Click the console or press Enter to get closer to the game. Click the box or a cap to inspect it.',
+    nb: 'Autoslalom. Dra for å snu kameraet. Klikk på konsollen eller trykk Enter for å komme nærmere spillet. Klikk på esken eller en brikke for å undersøke den.',
+    ru: 'Автослалом. Потяните, чтобы повернуть камеру. Нажмите на корпус или Enter, чтобы приблизить игру. Нажмите на коробку или фишку, чтобы осмотреть её.'
   },
   canvasInspect: {
     en: 'Close inspection. Arrow keys turn, plus and minus zoom. Press Esc to exit.',
@@ -115,6 +115,41 @@ const messages = {
     en: 'Close the box',
     nb: 'Lukk esken',
     ru: 'Закрыть коробку'
+  },
+  subjectCap: {
+    en: 'Cap',
+    nb: 'Brikke',
+    ru: 'Фишка'
+  },
+  capDesign: {
+    en: 'Cap design',
+    nb: 'Motiv på brikken',
+    ru: 'Рисунок фишки'
+  },
+  capPrevious: {
+    en: 'Previous design',
+    nb: 'Forrige motiv',
+    ru: 'Предыдущий рисунок'
+  },
+  capNext: {
+    en: 'Next design',
+    nb: 'Neste motiv',
+    ru: 'Следующий рисунок'
+  },
+  capFlip: {
+    en: 'Turn over',
+    nb: 'Snu brikken',
+    ru: 'Перевернуть'
+  },
+  capLoading: {
+    en: 'Loading the cap…',
+    nb: 'Laster brikken…',
+    ru: 'Загрузка фишки…'
+  },
+  capError: {
+    en: 'Could not load the cap. Try again.',
+    nb: 'Kunne ikke laste brikken. Prøv igjen.',
+    ru: 'Не удалось загрузить фишку. Попробуйте ещё раз.'
   },
   manualFinish: {
     en: 'Press the palette to choose the case, the faceplate and the box on the table. The race is paused while you choose. Your choice is remembered on this device.',
@@ -277,14 +312,14 @@ const messages = {
     ru: 'Автослалом'
   },
   manualCamera: {
-    en: 'Drag with a mouse or finger to turn the camera over the table. Click the console to get closer or the box to inspect it.',
-    nb: 'Dra med musen eller fingeren for å snu kameraet over bordet. Klikk på konsollen for å komme nærmere, eller på esken for å undersøke den.',
-    ru: 'Потяните мышью или пальцем, чтобы повернуть камеру над столом. Нажмите на корпус, чтобы приблизиться, или на коробку, чтобы её осмотреть.'
+    en: 'Drag with a mouse or finger to turn the camera over the table. Click the console to get closer, or the box or a cap to inspect it.',
+    nb: 'Dra med musen eller fingeren for å snu kameraet over bordet. Klikk på konsollen for å komme nærmere, eller på esken eller en brikke for å undersøke den.',
+    ru: 'Потяните мышью или пальцем, чтобы повернуть камеру над столом. Нажмите на корпус, чтобы приблизиться, или на коробку или фишку, чтобы её осмотреть.'
   },
   manualInspect: {
-    en: 'The cube button lets you inspect the console and the box from all sides and pauses the race. Switch between them at the top of the screen, where you can also open the box. Turn them with a mouse, a finger or the arrow keys. Zoom with the scroll wheel, two fingers or the + and − keys. To return, press the cube again or press Esc.',
-    nb: 'Kubeknappen lar deg undersøke konsollen og esken fra alle sider og setter løpet på pause. Øverst på skjermen bytter du mellom dem, og der kan du også åpne esken. Snu dem med musen, fingeren eller piltastene. Zoom med rullehjulet, to fingre eller tastene + og −. Trykk på kuben igjen eller på Esc for å gå tilbake.',
-    ru: 'Кнопка с кубом открывает осмотр приставки и коробки со всех сторон и ставит заезд на паузу. Вверху экрана можно переключаться между ними и открыть коробку. Вращайте их мышью, пальцем или стрелками. Меняйте масштаб колёсиком, двумя пальцами или клавишами + и −. Чтобы вернуться, ещё раз нажмите на куб или нажмите Esc.'
+    en: 'The cube button lets you inspect the console, the box and the caps from all sides and pauses the race. Switch between them at the top of the screen, where you can also open the box, turn a cap over and change its design. Turn them with a mouse, a finger or the arrow keys. Zoom with the scroll wheel, two fingers or the + and − keys. To return, press the cube again or press Esc.',
+    nb: 'Kubeknappen lar deg undersøke konsollen, esken og brikkene fra alle sider og setter løpet på pause. Øverst på skjermen bytter du mellom dem, og der kan du også åpne esken, snu en brikke og bytte motiv. Snu dem med musen, fingeren eller piltastene. Zoom med rullehjulet, to fingre eller tastene + og −. Trykk på kuben igjen eller på Esc for å gå tilbake.',
+    ru: 'Кнопка с кубом открывает осмотр приставки, коробки и фишек со всех сторон и ставит заезд на паузу. Вверху экрана можно переключаться между ними, открыть коробку, перевернуть фишку и сменить её рисунок. Вращайте их мышью, пальцем или стрелками. Меняйте масштаб колёсиком, двумя пальцами или клавишами + и −. Чтобы вернуться, ещё раз нажмите на куб или нажмите Esc.'
   },
   manualKeys: {
     en: 'Use the console buttons with a mouse, by touch or with the Tab key. Press Enter or Space to activate the selected button. You score a point for every row you pass. You have three lives.',

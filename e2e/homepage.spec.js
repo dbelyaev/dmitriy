@@ -472,7 +472,8 @@ test.describe('Close look at the box', () => {
       await expect(button(page,'Open the box')).toBeVisible({timeout:100})
     }).toPass()
     await expect(button(page,'Box')).toBeFocused()
-    await page.keyboard.press('Tab')
+    // The caps arrive in their own time and add a button in between.
+    await page.locator('#open-box').focus()
     await expect(button(page,'Open the box')).toBeFocused()
     await page.keyboard.press('Space')
     await expect(button(page,'Close the box')).toBeFocused()
@@ -502,7 +503,8 @@ test.describe('Close look at the box', () => {
     expect(requests).toContain('new.glb')
     await button(page,'Appearance').click()
     await button(page,'No box').click()
-    await expect(page.locator('#subjects')).toBeHidden()
+    await expect(button(page,'Box')).toBeHidden()
+    await expect(button(page,'Console')).toHaveAttribute('aria-pressed','true')
     await expect(button(page,'Open the box')).toBeHidden()
     await expect(page.locator('#inspect-hint')).toBeVisible()
     await page.keyboard.press('Escape')
@@ -701,6 +703,8 @@ test.describe('Close look at the box', () => {
     const textures = () => page.evaluate(() => window.textures.size)
     await page.goto('/')
     await ready(page)
+    // The caps bring their own pictures and come last.
+    await expect(page.locator('canvas')).toHaveAttribute('data-caps',/[456]/,{timeout:20000})
     await page.waitForTimeout(300)
     const before = await textures()
     for (let i=0;i<2;i++) {
@@ -760,7 +764,7 @@ test.describe('Close look at the box', () => {
         await page.locator('#language').click()
         await button(page,language).click()
         await expect(page.locator('#open-box')).toHaveText(label)
-        const covered = await page.evaluate(() => [...document.querySelectorAll('#inspect-tools button, nav button')].filter(e => {
+        const covered = await page.evaluate(() => [...document.querySelectorAll('#inspect-tools button, nav button')].filter(e => e.offsetParent).filter(e => {
           const {x,y,width:w,height:h} = e.getBoundingClientRect()
           return [[x+3,y+h/2],[x+w-3,y+h/2],[x+w/2,y+h/2]].some(([a,b])=>!e.contains(document.elementFromPoint(a,b)))
         }).map(e=>e.id || e.dataset.subject))

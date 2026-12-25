@@ -1,7 +1,8 @@
-import { t, translate, setLanguage } from './i18n.js?v=10'
-import { createScene } from './scene.js?v=14'
-import { boxes } from './box.js?v=5'
-import { connectDevice } from './device.js?v=6'
+import { t, translate, setLanguage } from './i18n.js?v=11'
+import { createScene } from './scene.js?v=16'
+import { boxes } from './box.js?v=6'
+import { designs } from './pile.js?v=1'
+import { connectDevice } from './device.js?v=7'
 import { createPiezo } from './audio.js'
 import { Race } from './race.js'
 import { Watch } from './clock.js?v=3'
@@ -51,6 +52,8 @@ async function main() {
   const tools = $('#inspect-tools')
   const subjects = $('#subjects')
   const openBox = $('#open-box')
+  const capTools = $('#cap-tools')
+  const capNumber = $('#cap-number')
   const notice = $('#notice')
   const back = $('#back')
   const status = $('#status')
@@ -67,7 +70,6 @@ async function main() {
   let pose = 'table'
   let returnTo = null
   let subject = 'console'
-  let boxOpen = false
   const enabled = () => pose==='close' && !document.hidden && !dialogOpen()
   const inspecting = () => pose==='inspect' && !document.hidden && !dialogOpen()
   const device = connectDevice(view,canvas,{ enabled, inspecting, select, button, back:zoomOut })
@@ -180,48 +182,81 @@ async function main() {
   }
   function showTools() {
     tools.hidden = pose!=='inspect'
-    subjects.hidden = view.box.kind==='none'
+    const offered = {console:true,box:onDesk('box'),cap:onDesk('cap')}
+    subjects.hidden = !offered.box && !offered.cap
     for (const choice of subjects.querySelectorAll('button')) {
+      choice.hidden = !offered[choice.dataset.subject]
       choice.setAttribute('aria-pressed',String(choice.dataset.subject===subject))
     }
     openBox.hidden = subject!=='box'
-    openBox.dataset.i18n = boxOpen ? 'boxClose' : 'boxOpen'
+    openBox.dataset.i18n = view.boxOpen ? 'boxClose' : 'boxOpen'
     translate(openBox)
+    capTools.hidden = subject!=='cap'
+    // The buttons wait until the previous thing has left the picture.
+    openBox.disabled = capTools.disabled = view.held?.kind!==subject
+    if (subject==='cap') capNumber.textContent = view.caps.items[capSlot].id
   }
   function present(kind) {
-    view.present(kind)
+    view.present(kind,showTools)
     subject = kind
     showTools()
   }
-  // The complete box only loads when someone wants to see it up close. Stay
-  // put until it is ready. Anything else the visitor does meanwhile cancels it.
-  let boxLoad = null
-  function cancelBox() {
-    boxLoad = null
+  // The complete box and the back of a cap only load when someone wants to see
+  // them up close. Stay put until they are ready. Anything else the visitor
+  // does meanwhile cancels it.
+  let heldLoad = null, capSlot = 0
+  function cancelLoad() {
+    heldLoad = null
     tools.removeAttribute('aria-busy')
     say(null)
   }
-  async function showBox() {
-    if (!['table','inspect'].includes(pose) || view.box.kind==='none') return
-    const load = boxLoad = {}
-    say('boxLoading')
+  async function wait(kind,job) {
+    const load = heldLoad = {kind}
+    say(kind+'Loading')
     tools.setAttribute('aria-busy','true')
     let failed = false
     try {
-      await view.prepareBox()
+      await job()
     } catch (error) {
       failed = true
-      console.warn('The box is unavailable',error)
+      console.warn('The '+kind+' is unavailable',error)
     }
-    if (load!==boxLoad) return
-    cancelBox()
-    if (failed) {
-      say('boxError',5000)
-      if (pose==='inspect' && subject==='box') present('console')
-    } else if (document.hidden || dialogOpen()) {
-      if (pose==='table') view.releaseBox()
-    } else if (pose==='table') fly('inspect','box')
-    else present('box')
+    if (load!==heldLoad) return 'replaced'
+    cancelLoad()
+    if (failed) say(kind+'Error',5000)
+    return failed ? 'failed' : 'ready'
+  }
+  const onDesk = kind => kind==='box' ? view.box.kind!=='none' : view.caps.count>0
+  // Bring in what has just loaded, unless the visitor is looking elsewhere.
+  function bringIn(kind) {
+    if (document.hidden || dialogOpen()) {
+      if (pose==='table') view.release()
+      return
+    }
+    if (pose==='table') fly('inspect',kind)
+    else present(kind)
+  }
+  async function show(kind) {
+    if (!['table','inspect'].includes(pose) || !onDesk(kind)) return
+    const result = await wait(kind,() => view.prepare(kind,capSlot))
+    if (result==='ready') bringIn(kind)
+    else if (result==='failed' && pose==='inspect' && subject===kind) present('console')
+  }
+  // Another design prints on the same cap. The old one stays until it is ready,
+  // even if the visitor has asked for something else in the meantime.
+  let wanted = null
+  async function changeCap(step) {
+    const cap = view.held
+    if (pose!=='inspect' || cap?.kind!=='cap') return
+    const from = designs.indexOf(wanted?.cap===cap ? wanted.id : cap.design)
+    const choice = wanted = {cap,id:designs[(from+step+designs.length)%designs.length]}
+    await wait('cap',async () => {
+      try {
+        if (await cap.change(choice.id)) showTools()
+      } finally {
+        if (wanted===choice) wanted = null
+      }
+    })
   }
 
   function fly(target,kind='console') {
@@ -231,7 +266,7 @@ async function main() {
     returnTo = entering ? pose : null
     pose = 'moving'
     back.hidden = guide.hidden = tools.hidden = true
-    cancelBox()
+    cancelLoad()
     inspect.setAttribute('aria-pressed',String(entering))
     inspect.dataset.i18nTitle = entering ? 'inspectEnd' : 'inspect'
     translate(inspect)
@@ -241,7 +276,6 @@ async function main() {
     view.fly(target,() => {
       pose = target
       subject = entering ? kind : 'console'
-      boxOpen = false
       showTools()
       back.hidden = pose!=='close'
       approach.hidden = pose!=='table'
@@ -263,9 +297,10 @@ async function main() {
   function zoomIn() {
     if (pose==='table' && !dialogOpen()) fly('close')
   }
-  function select(kind) {
-    if (kind==='box') void showBox()
-    else zoomIn()
+  function select({kind,slot}) {
+    if (kind==='console') return zoomIn()
+    if (kind==='cap') capSlot = slot
+    void show(kind)
   }
   function zoomOut() {
     if (returnTo) fly(returnTo)
@@ -278,18 +313,20 @@ async function main() {
   approach.onclick = zoomIn
   for (const choice of subjects.querySelectorAll('button')) {
     choice.onclick = () => {
-      if (choice.dataset.subject==='box') void showBox()
+      if (choice.dataset.subject!=='console') void show(choice.dataset.subject)
       else {
-        cancelBox()
+        cancelLoad()
         present('console')
       }
     }
   }
   openBox.onclick = () => {
-    boxOpen = !boxOpen
-    view.openBox(boxOpen)
+    view.openBox(!view.boxOpen)
     showTools()
   }
+  $('#cap-previous').onclick = () => void changeCap(-1)
+  $('#cap-next').onclick = () => void changeCap(1)
+  $('#cap-flip').onclick = () => view.flip()
   back.onclick = zoomOut
   function connectDialog(trigger,dialog) {
     trigger.onclick = () => {
@@ -377,14 +414,14 @@ async function main() {
       finishes.close()
       // Exchange an inspected box as well, or one that is still on its way.
       const inspected = pose==='inspect' && subject==='box'
-      if (!inspected && !boxLoad) return
+      if (!inspected && heldLoad?.kind!=='box') return
       if (kind!=='none') {
-        void showBox()
+        void show('box')
         return
       }
-      cancelBox()
+      cancelLoad()
       if (inspected) present('console')
-      else if (pose==='table') view.releaseBox()
+      else if (pose==='table') view.release()
     }
     boxChoices.append(choice)
   }
@@ -436,7 +473,15 @@ async function main() {
   $('nav').hidden = guide.hidden = false
   // The game is ready to play, so the box can follow.
   const saved = readName('box')
-  void chooseBox(boxes.includes(saved) ? saved : boxes[0])
+  await chooseBox(boxes.includes(saved) ? saved : boxes[0])
+  // The caps come last. The desk does without them if they fail to load.
+  try {
+    await view.caps.load()
+    canvas.dataset.caps = view.caps.count
+    showTools()
+  } catch (error) {
+    console.warn('The caps are unavailable',error)
+  }
 }
 
 try {

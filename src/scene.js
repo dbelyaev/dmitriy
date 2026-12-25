@@ -1,10 +1,11 @@
 import { stripLights } from './polish.js'
 import { loadVariations } from './variations.js?v=5'
-import * as THREE from '../vendor/three.min.js?v=4'
-import { createTable } from './table.js?v=5'
+import * as THREE from '../vendor/three.min.js?v=5'
+import { createTable } from './table.js?v=6'
 import { TableOrbit } from './orbit.js'
-import { DeskBox, brightness, place } from './box.js?v=5'
-import { loadCarton } from './carton.js?v=5'
+import { DeskBox, brightness, place } from './box.js?v=6'
+import { loadCarton } from './carton.js?v=6'
+import { DeskCaps, brightness as capBrightness, createCapUniforms } from './caps.js?v=2'
 
 function studio(renderer,polished=false) {
   const w = 512, h = 256
@@ -51,9 +52,10 @@ export async function createScene(canvas,finish) {
   const boxLimits = new THREE.Box3()
   const foreshortening = new THREE.Matrix4()
   const fit = new THREE.Matrix4()
+  const capUniforms = createCapUniforms()
   const device = new URL('../assets/avtoslalom.glb?v=5', import.meta.url).href
   const [table, asset] = await Promise.all([
-    createTable(), new THREE.GLTFLoader().loadAsync(device)
+    createTable(capUniforms), new THREE.GLTFLoader().loadAsync(device)
   ])
   const model = asset.scene
   const variations = await loadVariations(asset,()=>studio(renderer,true))
@@ -92,15 +94,25 @@ export async function createScene(canvas,finish) {
   const box = new DeskBox({
     scene, renderer, invalidate, camera:()=>camera, uniforms:table.material.uniforms, reduced:()=>reduced.matches
   })
+  const caps = new DeskCaps({scene,renderer,invalidate,camera:()=>camera,uniforms:capUniforms,reduced:()=>reduced.matches})
   let lift = 0, scale = 1, targetScale = 1
-  // The console and the box share the close look: 0 shows the console and
-  // 1 the box. The other one waits outside of the picture.
+  // The console shares the close look with one other thing, the box or a cap,
+  // which is `held`. 0 shows the console and 1 the held one. The other waits
+  // outside of the picture.
   let subject = 'console', swap = 0, swapping = null
-  let carton = null, cartonRequest = 0, cartonPending = null
-  const lid = {amount:0,motion:null}
-  const boxRotation = model.quaternion.clone()
+  let held = null, heldRequest = 0, heldPending = null
+  // Two held things change places one after the other. `waiting` comes in once
+  // `held` is out of the picture, and only then moves into video memory.
+  let waiting = null, exchange = null, away = 0
+  let waitingArrived = null
+  // `open` is where the lid is going, `amount` where it is now.
+  const lid = {open:false,amount:0,motion:null}
+  const heldRotation = model.quaternion.clone()
+  let turning = null
   const boxView = new THREE.Vector3(), centre = new THREE.Vector3()
   const placed = model.quaternion.clone().setFromAxisAngle(new THREE.Vector3(0,0,1),place.angle)
+  const restPosition = new THREE.Vector3(), restRotation = placed.clone()
+  const holding = kind => swap>0 && held?.kind===kind
   let focus = 0, aspect = 1, flight = null, paused = false
   let request = 0, lastDraw = -Infinity, dirty = true
   const atTable = () => focus===0 && !flight && !paused && !document.hidden
@@ -114,24 +126,45 @@ export async function createScene(canvas,finish) {
     schedule()
   }
   function updateFlight(now) {
-    const {from,fromLift,fromSwap,toSwap,fromLid,target,start,duration,done} = flight
+    const {from,fromLift,fromSwap,toSwap,fromLid,fromAway,target,start,duration,done} = flight
     const t = elapsed(now,start,duration)
     const progress = t*t*t*(10+t*(6*t-15))
     focus = THREE.MathUtils.lerp(from,target==='table' ? 0 : 1,progress)
     lift = THREE.MathUtils.lerp(fromLift,target==='inspect' ? 1 : 0,progress)
     swap = THREE.MathUtils.lerp(fromSwap,toSwap,progress)
     if (target!=='inspect') lid.amount = fromLid*Math.max(0,1-1.6*progress)
+    away = fromAway*(1-progress)
     if (fromLift || lift) renderer.shadowMap.needsUpdate = true
     if (t<1) return
     flight = null
     if (target==='close' || reduced.matches) orbit.reset()
     if (target==='table' && !reduced.matches) orbit.release(now)
-    if (target!=='inspect') releaseBox()
+    if (target!=='inspect') release()
     done()
   }
   // A frame can carry an earlier time than the click that it follows.
   function elapsed(now,start,duration) {
     return reduced.matches || !duration ? 1 : THREE.MathUtils.clamp((now-start)/duration,0,1)
+  }
+  // Take the held thing out of the picture, then bring in the waiting one.
+  function updateExchange(now) {
+    const {from,to,start} = exchange, t = elapsed(now,start,360)
+    away = THREE.MathUtils.lerp(from,to,to ? t*t*t : 1-(1-t)**3)
+    renderer.shadowMap.needsUpdate = true
+    if (t<1) return
+    exchange = null
+    if (!waiting) return
+    install(waiting)
+    waiting = null
+    exchange = {from:1,to:0,start:now}
+    waitingArrived?.()
+  }
+  function updateTurn(now) {
+    const t = elapsed(now,turning.start,520)
+    const angle = Math.PI*t*t*(3-2*t)
+    heldRotation.premultiply(turn.setFromAxisAngle(axis.set(0,1,0),angle-turning.done)).normalize()
+    turning.done = angle
+    if (t===1) turning = null
   }
   // Bring the other thing into the picture and move the lid.
   function updateInspection(now) {
@@ -141,11 +174,13 @@ export async function createScene(canvas,finish) {
       if (t===1) swapping = null
       renderer.shadowMap.needsUpdate = true
     }
+    if (exchange) updateExchange(now)
+    if (turning) updateTurn(now)
     if (lid.motion) {
       const {from,to,start,turnFrom} = lid.motion
       const t = elapsed(now,start,1600*Math.abs(to-from))
       lid.amount = THREE.MathUtils.lerp(from,to,t)
-      if (turnFrom) boxRotation.slerpQuaternions(turnFrom,openView(turn),THREE.MathUtils.smoothstep(t,0,.4))
+      if (turnFrom) heldRotation.slerpQuaternions(turnFrom,openView(turn),THREE.MathUtils.smoothstep(t,0,.4))
       if (t===1) lid.motion = null
       renderer.shadowMap.needsUpdate = true
     }
@@ -175,37 +210,47 @@ export async function createScene(canvas,finish) {
     const resting = 1-THREE.MathUtils.smoothstep(focus,.55,1)
     // The box goes with the desk. The table fades the shadow by itself.
     const desk = table.material.uniforms.opacity.value
-    const entering = swap ? box.update(dt,0,1-THREE.MathUtils.smoothstep(lift,0,.3)) : box.update(dt,resting*desk,resting)
+    const boxEntering = holding('box') ? box.update(dt,0,1-THREE.MathUtils.smoothstep(lift,0,.3)) : box.update(dt,resting*desk,resting)
+    const capsEntering = caps.update(dt,resting*desk,holding('cap') ? held.slot : -1,lift)
+    const entering = boxEntering || capsEntering
     renderer.render(scene,camera)
-    if (flight || swapping || lid.motion || (entering && focus<1) || scale!==targetScale || (atTable() && !orbit.held && !reduced.matches)) schedule()
+    if (flight || swapping || exchange || turning || lid.motion || (entering && focus<1) || scale!==targetScale || (atTable() && !orbit.held && !reduced.matches)) schedule()
   }
   // Height of the picture that fits a turned object above the hint.
-  function fitted(limits,quaternion,distance,perspective,width) {
+  function fitted(limits,quaternion,distance,perspective,width,smallest=.11) {
     // Project the corners onto the pivot plane by dividing by 1 - z/d.
     foreshortening.elements[11] = perspective ? -1/distance : 0
     fit.makeRotationFromQuaternion(quaternion).premultiply(foreshortening)
     rotatedBounds.copy(limits).applyMatrix4(fit)
     // Fit the taller half before applying the user's zoom.
     const span = 2*Math.max(rotatedBounds.max.y,-rotatedBounds.min.y)
-    return Math.max(.11,width/aspect,span/.78)
+    return Math.max(smallest,width/aspect,span/.78)
   }
-  // The box travels between its place on the desk and the pivot. It rises on
-  // the way so that it passes above the console.
-  function poseBox(aside) {
-    if (!carton) return
-    carton.model.visible = swap>0
+  // The held thing travels between its place on the desk and the pivot. It
+  // rises on the way so that it passes above the console.
+  function poseHeld(aside) {
+    if (!held) return
+    held.model.visible = swap>0
     if (!swap) return
-    carton.light(THREE.MathUtils.lerp(brightness,1,focus))
-    const {model:held,bounds:limits} = carton
-    held.quaternion.copy(placed).slerp(boxRotation,focus)
-    limits.getCenter(centre).applyQuaternion(held.quaternion)
-    held.position.set(place.x,place.y,box.height).lerp(centre.negate().add(pivot),focus)
-    held.position.x -= aside*(1-swap)
-    held.position.z += .05*Math.sin(Math.PI*focus)
+    // Card this close to the lamp would lose its colours at full brightness.
+    held.light(held.kind==='cap' ? THREE.MathUtils.lerp(capBrightness,.72,focus) : THREE.MathUtils.lerp(brightness,1,focus))
+    if (held.kind==='cap') {
+      restPosition.copy(held.rest.position)
+      restRotation.copy(held.rest.quaternion)
+    } else {
+      restPosition.set(place.x,place.y,box.height)
+      restRotation.copy(placed)
+    }
+    const {model:thing,bounds:limits} = held
+    thing.quaternion.copy(restRotation).slerp(heldRotation,focus)
+    limits.getCenter(centre).applyQuaternion(thing.quaternion)
+    thing.position.copy(restPosition).lerp(centre.negate().add(pivot),focus)
+    thing.position.x -= aside*Math.max(1-swap,away)
+    thing.position.z += .05*Math.sin(Math.PI*focus)
   }
   function pose() {
     // The framing below depends on how far the lid sticks out.
-    if (swap) carton?.open(lid.amount)
+    if (swap && held?.kind==='box') held.open(lid.amount)
     // Straighten large turns before zooming in, so a sideways case still
     // fits the viewport if the user clicks during a spring return.
     const zoom = THREE.MathUtils.lerp(focus,focus*focus,Math.min(1,Math.abs(orbit.yaw)))
@@ -232,12 +277,13 @@ export async function createScene(canvas,finish) {
     let height = THREE.MathUtils.lerp(overview,close,zoom)
     if (lift) {
       let inspection = fitted(bounds,model.quaternion,distance,turnProgress,.144)
-      if (swap && carton) {
-        carton.bounds.getCenter(centre)
-        boxLimits.copy(carton.bounds).translate(centre.negate())
-        const width = THREE.MathUtils.lerp(.152,.19,lid.amount)
-        inspection = THREE.MathUtils.lerp(inspection,
-          fitted(boxLimits,boxRotation,distance,turnProgress,width),swap)
+      if (swap && held) {
+        held.bounds.getCenter(centre)
+        boxLimits.copy(held.bounds).translate(centre.negate())
+        // A cap is much smaller than the box, so the camera comes closer.
+        const size = held.kind==='cap' ? fitted(boxLimits,heldRotation,distance,turnProgress,.053,.066) :
+          fitted(boxLimits,heldRotation,distance,turnProgress,THREE.MathUtils.lerp(.152,.19,lid.amount))
+        inspection = THREE.MathUtils.lerp(inspection,size,swap)
       }
       height += (inspection/scale-close)*lift
     }
@@ -246,7 +292,7 @@ export async function createScene(canvas,finish) {
     const gone = swap*THREE.MathUtils.smoothstep(lift,.4,1)
     model.position.x = pivot.x+aside*gone
     model.visible = gone<1
-    poseBox(aside)
+    poseHeld(aside)
     const half = height/2
     if (turnProgress) {
       // Match the framing at the pivot. Zoom changes only the field of view.
@@ -266,6 +312,7 @@ export async function createScene(canvas,finish) {
     renderer.setPixelRatio(Math.min(devicePixelRatio,2,Math.sqrt(4000000/(w*h))))
     renderer.setSize(w,h,false)
     aspect = w/h
+    caps.resize(aspect)
     pose()
     invalidate()
   }
@@ -278,13 +325,22 @@ export async function createScene(canvas,finish) {
     const rect = canvas.getBoundingClientRect()
     pointer.set(2*(event.clientX-rect.left)/rect.width-1,1-2*(event.clientY-rect.top)/rect.height)
     ray.setFromCamera(pointer,camera)
-    if (ray.intersectObject(model,true).length) return 'console'
-    return box.hit(ray.ray) ? 'box' : null
+    if (ray.intersectObject(model,true).length) return {kind:'console'}
+    const slot = caps.hit(ray)
+    if (slot>=0) return {kind:'cap',slot}
+    return box.hit(ray.ray) ? {kind:'box'} : null
   }
   // Show the front and the end that opens.
   function openView(quaternion) {
     quaternion.setFromAxisAngle(axis.set(1,0,0),.2)
     return quaternion.multiply(tilted.setFromAxisAngle(axis.set(0,1,0),-.62))
+  }
+  // Lean the cap a little towards the side that faces up on the desk.
+  function capView(quaternion,side) {
+    quaternion.setFromAxisAngle(axis.set(1,0,0),-.22)
+    quaternion.multiply(tilted.setFromAxisAngle(axis.set(0,1,0),-.3))
+    if (side==='back') quaternion.multiply(tilted.setFromAxisAngle(axis.set(0,1,0),Math.PI))
+    return quaternion
   }
   // An open box needs a wider lit area for its flaps.
   function choose(kind) {
@@ -294,87 +350,132 @@ export async function createScene(canvas,finish) {
     daylight.shadow.camera.updateProjectionMatrix()
   }
   // Resolves to false when a later request has replaced this one. Asking twice
-  // for the same box shares one download.
-  async function prepareBox() {
-    const {kind} = box
-    if (carton?.kind===kind) {
+  // for the same thing shares one download.
+  function prepare(kind,slot) {
+    if (kind==='box') return ready('box'+box.kind,()=>loadCarton(box.kind,{renderer,scene,camera:()=>camera}))
+    return ready('cap'+slot,()=>caps.take(slot))
+  }
+  async function ready(key,load) {
+    if (held?.key===key) {
       forgetPending()
       return true
     }
-    if (cartonPending?.kind!==kind) {
-      const request = ++cartonRequest
-      cartonPending = {kind,ready:loadBox(kind,request)}
+    if (heldPending?.key!==key) {
+      forgetPending()
+      heldPending = {key,ready:fetchHeld(load,heldRequest)}
     }
-    return cartonPending.ready
+    return heldPending.ready
   }
-  async function loadBox(kind,request) {
+  async function fetchHeld(load,request) {
     let next = null
     try {
-      next = await loadCarton(kind,{renderer,scene,camera:()=>camera})
+      next = await load()
     } catch (error) {
-      if (request!==cartonRequest) return false
-      cartonPending = null
+      if (request!==heldRequest) return false
+      heldPending = null
       throw error
     }
-    if (request!==cartonRequest) {
+    if (request!==heldRequest) {
       next.dispose()
       return false
     }
-    cartonPending = null
-    if (carton) scene.remove(carton.model)
-    carton?.dispose()
-    carton = next
-    carton.model.visible = false
-    scene.add(carton.model)
-    invalidate(true)
+    heldPending = null
+    // Something else is in the picture. It has to leave first.
+    if (swap && held && held.kind!==next.kind) waiting = next
+    else install(next)
     return true
   }
-  function forgetPending() {
-    cartonRequest++
-    cartonPending = null
+  function install(next) {
+    if (held) scene.remove(held.model)
+    held?.dispose()
+    // Another print of the same box keeps its position and its open lid.
+    const changed = held?.kind!==next.kind
+    held = next
+    next.upload()
+    next.model.visible = false
+    if (changed) {
+      lid.open = false
+      lid.amount = 0
+      lid.motion = null
+      if (swap) resetView()
+    }
+    scene.add(next.model)
+    invalidate(true)
   }
-  function releaseBox() {
+  function resetView() {
+    turning = null
+    if (held?.kind==='cap') capView(heldRotation,held.side)
+    else openView(heldRotation)
+  }
+  function forgetPending() {
+    heldRequest++
+    heldPending = null
+    if (!waiting) return
+    waiting.dispose()
+    waiting = null
+    // The old one is still there and returns.
+    if (exchange) exchange = {from:away,to:0,start:performance.now()}
+  }
+  function release() {
     forgetPending()
-    if (carton) scene.remove(carton.model)
-    carton?.dispose()
-    carton = null
-    swap = lid.amount = 0
-    lid.motion = swapping = null
+    if (held) scene.remove(held.model)
+    held?.dispose()
+    held = null
+    swap = lid.amount = away = 0
+    lid.open = false
+    lid.motion = swapping = exchange = turning = null
     choose('console')
   }
-  // Exchange the console and the box without leaving the close look.
-  function present(kind) {
-    if (kind===subject) return
+  // Bring another thing into the close look without leaving it. Calls `arrived`
+  // if it first had to wait for the previous one to leave.
+  function present(kind,arrived) {
+    if (kind==='console') forgetPending()
+    if (kind===subject && !waiting) return
     choose(kind)
-    if (kind==='box' && !swap) openView(boxRotation)
-    swapping = {from:swap,to:kind==='box' ? 1 : 0,start:performance.now()}
     targetScale = 1
+    if (waiting) {
+      waitingArrived = arrived
+      swapping = swap<1 ? {from:swap,to:1,start:performance.now()} : null
+      exchange = {from:away,to:1,start:performance.now()}
+      invalidate(true)
+      return
+    }
+    if (kind!=='console' && !swap) resetView()
+    swapping = {from:swap,to:kind==='console' ? 0 : 1,start:performance.now()}
     invalidate(true)
+  }
+  function flip() {
+    if (held?.kind!=='cap') return
+    turning ??= {start:performance.now(),done:0}
+    invalidate()
   }
   function openBox(open) {
     const to = open ? 1 : 0
+    lid.open = open
     // Turn the box around if its opening end points away.
-    const hidden = open && boxView.set(1,0,0).applyQuaternion(boxRotation).z<.15
-    lid.motion = {from:lid.amount,to,start:performance.now(),turnFrom:hidden ? boxRotation.clone() : null}
+    const hidden = open && boxView.set(1,0,0).applyQuaternion(heldRotation).z<.15
+    lid.motion = {from:lid.amount,to,start:performance.now(),turnFrom:hidden ? heldRotation.clone() : null}
     invalidate(true)
   }
   function fly(target,done,kind='console') {
     // Freeze the current orbit through the flight, even mid-rebound.
     if (target==='inspect') {
       rotation.setFromAxisAngle(axis.set(-.8,.5,-.3).normalize(),.32)
-      openView(boxRotation)
+      resetView()
       scale = 1
       choose(kind)
-      swap = kind==='box' ? 1 : 0
+      swap = kind==='console' ? 0 : 1
     }
     targetScale = scale
-    swapping = lid.motion = null
+    swapping = lid.motion = exchange = turning = null
+    waiting?.dispose()
+    waiting = null
     // The box returns to the desk by itself. The game always needs the console.
     const toSwap = target==='close' ? 0 : Math.round(swap)
     const inspection = lid.amount || swap ? 1000 : 720
     const duration = target==='inspect' || lift ? inspection : 880 + 430*Math.abs(orbit.yaw)/Math.PI
     flight = {
-      from:focus, fromLift:lift, fromSwap:swap, toSwap, fromLid:lid.amount,
+      from:focus, fromLift:lift, fromSwap:swap, toSwap, fromLid:lid.amount, fromAway:away,
       target, done, start:performance.now(), duration
     }
     invalidate()
@@ -385,7 +486,7 @@ export async function createScene(canvas,finish) {
     if (!angle) return
     turn.setFromAxisAngle(axis.set(dy,dx,0).normalize(),angle)
     if (subject==='box' && lid.motion) lid.motion.turnFrom = null
-    const turned = subject==='box' ? boxRotation : rotation
+    const turned = subject==='console' ? rotation : heldRotation
     turned.premultiply(turn).normalize()
     invalidate(true)
   }
@@ -402,6 +503,6 @@ export async function createScene(canvas,finish) {
     model, variations, finish:chosen.name, box, get camera() { return camera },
     get frames() { return renderer.info.render.frame },
     invalidate, hit, fly, orbit, atTable, pauseOrbit, rotate, magnify,
-    prepareBox, releaseBox, present, openBox
+    caps, prepare, release, present, openBox, flip, get held() { return held }, get boxOpen() { return lid.open }
   }
 }
