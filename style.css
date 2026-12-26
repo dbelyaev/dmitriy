@@ -19,6 +19,9 @@ canvas {
   width: 100%; height: 100%; display: block; touch-action: none; outline: none;
   background: radial-gradient(ellipse at 48% 40%, #564b42, #2d2724 60%, #171415);
 }
+.missing { display: grid; place-content: center; gap: 12px; padding: 25px; text-align: center }
+.missing > * { margin: 0 }
+.missing a { position: relative; z-index: 1; color: inherit }
 .sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
 #loading, noscript {
   position: absolute;

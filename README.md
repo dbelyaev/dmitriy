@@ -22,6 +22,8 @@ python3 -m http.server 8000 --bind 127.0.0.1
 
 Для публикации только файлов сайта можно указать команду `npm test && npm run build` и каталог вывода `dist` с установкой зависимостей из `package-lock.json`. [Настройки сборки Cloudflare Pages](https://developers.cloudflare.com/pages/configuration/build-configuration/) · [Диагностика Git LFS при клонировании](https://developers.cloudflare.com/pages/configuration/debugging-pages/#cloning-git-repository)
 
+Файл [404.html](404.html) нужен в корне публикации. Без него Cloudflare Pages отвечает главной страницей на любой неизвестный адрес. Заголовок, описание и картинка [share.jpg](assets/share.jpg) для поиска и предпросмотра ссылок заданы в начале [index.html](index.html).
+
 ## Разработка и проверки
 
 ```sh
