@@ -21,6 +21,8 @@ test('Static resources contain actual files after Git LFS checkout', async () =>
     ['previews/desk.jpg', 0, '\xff\xd8\xff'],
     ['previews/play.jpg', 0, '\xff\xd8\xff'],
     ['favicon.svg', 0, '<svg'],
+    ['favicon.png', 0, '\x89PNG'],
+    ['assets/share.jpg', 0, '\xff\xd8\xff'],
     ['vendor/three.min.js', 0, '/*!']
   ]
   for (const [name, offset, magic] of files) {
@@ -139,5 +141,32 @@ test('The complete boxes load quickly and open at the right end', async () => {
     const lids = gltf.nodes.filter(n=>n.skin!==undefined)
     assert.deepEqual(lids.map(n=>n.name).sort(),['lid_right_board','lid_right_print'])
     for (const {joints} of gltf.skins) assert.ok(joints.length<=20,'Bones per vertex shader')
+  }
+})
+
+test('Search engines and link previews get consistent page details', async () => {
+  const html = await readFile(new URL('index.html',root),'utf8')
+  const meta = name => html.match(new RegExp(`<meta (?:name|property)="${name}" content="([^"]+)">`))?.[1]
+  const site = 'https://dmitriy.io/'
+  assert.equal(meta('og:title'),html.match(/<title>(.+)<\/title>/)[1])
+  assert.equal(meta('og:description'),meta('description'))
+  assert.equal(html.match(/<link rel="canonical" href="([^"]+)">/)[1],site)
+  assert.equal(meta('og:url'),site)
+  const data = JSON.parse(html.match(/<script type="application\/ld\+json">([^]+?)<\/script>/)[1])
+  assert.equal(data['@type'],'WebSite')
+  assert.equal(data.url,site)
+  assert.equal(data.name,meta('og:site_name'))
+  const image = new URL(meta('og:image'))
+  assert.equal(image.origin+'/',site)
+  await readFile(new URL('.'+image.pathname,root))
+})
+
+test('The page for unknown addresses works at any depth', async () => {
+  const html = await readFile(new URL('404.html',root),'utf8')
+  const links = [...html.matchAll(/(?:href|src)="([^"]+)"/g)].map(match=>match[1])
+  assert.ok(links.includes('/'))
+  for (const link of links) {
+    assert.match(link,/^\//)
+    if (link!=='/') await readFile(new URL('.'+link.split('?')[0],root))
   }
 })
