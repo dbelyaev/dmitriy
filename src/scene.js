@@ -471,8 +471,9 @@ export async function createScene(canvas,finish) {
     }
     if (id===thing.design) return true
     nextGum = {...print,shown}
-    // If both look alike, only the pictures change and a running clip goes on.
-    const alike = unwrapped.has(id)===lid.open
+    // If both look alike, only the pictures change. Halfway through the clip there
+    // is just white paper to see, so then the next one has to come in.
+    const alike = unwrapped.has(id)===lid.open && !lid.motion
     if (alike || reduced.matches) showNext(alike)
     else {
       targetScale = 1

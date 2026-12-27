@@ -367,6 +367,60 @@ test.describe('With motion', () => {
     expect(opened).not.toBe(wrapped)
   })
 
+  test('The next gum also comes in while one wraps up or unwraps', async ({page}) => {
+    const top = await hold(page), id = step => after(top.id,step)
+    const wrapped = await picture(page)
+    await page.clock.install()
+    await page.clock.pauseAt(await page.evaluate(() => Date.now())+50)
+    const car = step => top.pile.cars[wrappers[(wrappers.indexOf(top.id)+step)%6]]
+    const go = async (name,step) => {
+      const loaded = page.waitForResponse(r=>r.url().includes(`insert-${car(step)}-`))
+      await button(page,name).click()
+      await loaded
+      await expect(page.locator('#notice')).toBeHidden()
+    }
+    const slide = async (name,step) => {
+      await go(name,step)
+      await page.clock.runFor(100)
+      await expect(number(page)).not.toHaveText(id(step))
+      await page.clock.runFor(800)
+      await expect(number(page)).toHaveText(id(step))
+      // It has arrived in its final state.
+      const shown = await picture(page)
+      await page.clock.runFor(500)
+      expect(await picture(page)).toBe(shown)
+    }
+    // Leave two gums open, both of them halfway.
+    await button(page,'Unwrap').click()
+    await page.clock.runFor(1000)
+    await slide('Next wrapper',1)
+    await button(page,'Unwrap').click()
+    await page.clock.runFor(1000)
+    // Unwrapping, to an open one.
+    await slide('Previous wrapper',0)
+    await expect(button(page,'Wrap up')).toBeVisible()
+    // Wrapping up, to an open one.
+    await button(page,'Wrap up').click()
+    await page.clock.runFor(1000)
+    await slide('Next wrapper',1)
+    await expect(button(page,'Wrap up')).toBeVisible()
+    // Wrapping up, to a wrapped one.
+    await button(page,'Wrap up').click()
+    await page.clock.runFor(1000)
+    await slide('Previous wrapper',0)
+    await expect(button(page,'Unwrap')).toBeVisible()
+    expect(await picture(page)).toBe(wrapped)
+    // Back again before it has left. It finishes what it was doing.
+    await button(page,'Unwrap').click()
+    await page.clock.runFor(1000)
+    await go('Next wrapper',1)
+    await page.clock.runFor(150)
+    await button(page,'Previous wrapper').click()
+    await page.clock.runFor(3500)
+    await expect(number(page)).toHaveText(id(0))
+    await expect(button(page,'Wrap up')).toBeVisible()
+  })
+
   test('Leaving halfway wraps the gum, and turning back halfway works', async ({page}) => {
     const top = await hold(page)
     const shown = await picture(page)
