@@ -703,8 +703,8 @@ test.describe('Close look at the box', () => {
     const textures = () => page.evaluate(() => window.textures.size)
     await page.goto('/')
     await ready(page)
-    // The caps bring their own pictures and come last.
-    await expect(page.locator('canvas')).toHaveAttribute('data-caps',/[456]/,{timeout:20000})
+    // The caps and then the gums bring their own pictures. Count once the last of them are in.
+    await expect(page.locator('canvas')).toHaveAttribute('data-gums',/[34]/,{timeout:40000})
     await page.waitForTimeout(300)
     const before = await textures()
     for (let i=0;i<2;i++) {
