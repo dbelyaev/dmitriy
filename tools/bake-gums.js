@@ -1,5 +1,5 @@
 // Optional offline rebuild of the chewing gums on the table: pictures, shapes and piles.
-// node tools/bake-gums.js <turbo-gum/revisions/r03/build-001> [absolute-path-to-cwebp]
+// node tools/bake-gums.js <turbo-gum/revisions/r04/build-001> [absolute-path-to-cwebp]
 // Requires cwebp.
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'

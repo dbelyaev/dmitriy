@@ -89,7 +89,7 @@ test('Visits differ', async ({page}) => {
 })
 
 test('The pile only loads the wrappers it shows, small ones on phones', async ({browser}) => {
-  for (const [screen,small,large,car] of [[{width:390,height:844},256,768,640],[{width:1280,height:800},512,1024,896]]) {
+  for (const [screen,small,large,car] of [[{width:390,height:844},256,768,640],[{width:1280,height:800},512,1280,896]]) {
     const context = await browser.newContext({viewport:size,screen})
     const page = await context.newPage(), requests = []
     page.on('request',r=>{ if (r.url().includes('/assets/gum')) requests.push(r.url().match(/assets\/([\w/-]+)/)[1]) })
@@ -210,7 +210,7 @@ test('Quick clicks end with the last wrapper and its car', async ({page}) => {
 test('A failed wrapper or car keeps the old ones and can be retried', async ({page}) => {
   const top = await hold(page)
   const before = await picture(page)
-  for (const broken of ['**/assets/gums/kent-*-1024.webp*','**/assets/gums/insert-*.webp*']) {
+  for (const broken of ['**/assets/gums/kent-*-1280.webp*','**/assets/gums/insert-*.webp*']) {
     await page.route(broken,route=>route.fulfill({body:'broken'}))
     await button(page,'Next wrapper').click()
     await expect(page.locator('#notice')).toHaveText('Could not load the chewing gum. Try again.')

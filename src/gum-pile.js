@@ -7,7 +7,7 @@ export const gum = {length:.044,width:.022,height:.008}
 export const capacity = 4
 // The desk uses the first width on phones and the second on larger screens.
 // The close look takes the third and the last one.
-export const wrapperWidths = [256,512,768,1024]
+export const wrapperWidths = [256,512,768,1280]
 export const insertWidths = [640,896]
 export const creaseWidth = 512
 // Free space between the console and the gums.

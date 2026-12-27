@@ -34,7 +34,7 @@ function gap(a,b) {
 }
 
 test('Every wrapper and car has its pictures and stays light', async () => {
-  const limits = {256:25_000,512:80_000,768:125_000,1024:151_000,640:37_000,896:37_000}
+  const limits = {256:25_000,512:80_000,768:125_000,1280:151_000,640:37_000,896:37_000}
   const names = [
     ...wrappers.flatMap(id=>wrapperWidths.map(width=>`${id}-${width}.webp`)),
     ...inserts.flatMap(id=>insertWidths.map(width=>`insert-${id}-${width}.webp`)), 'creases.webp'
@@ -57,7 +57,7 @@ test('Every wrapper and car has its pictures and stays light', async () => {
   assert.ok(shape+heaviest(wrappers,512,capacity)<250_000,'Pile on desktop')
   assert.ok(shape+heaviest(wrappers,256,capacity)<110_000,'Pile on phones')
   const cars = inserts.map(id=>'insert-'+id)
-  assert.ok(opening+sizes['creases.webp']+heaviest(wrappers,1024,1)+heaviest(cars,896,1)<280_000,'Close look')
+  assert.ok(opening+sizes['creases.webp']+heaviest(wrappers,1280,1)+heaviest(cars,896,1)<280_000,'Close look')
 })
 
 test('A gum on the desk is one draw call with few triangles and the measured size', async () => {
