@@ -1,5 +1,9 @@
-import { Quaternion } from '../vendor/three.min.js?v=6'
+import { Quaternion, Vector3 } from '../vendor/three.min.js?v=6'
 
+// How the inspected console first leans, and how far from that someone can turn
+// it before the direct way back would bring the camera too low over the table.
+export const lean = new Quaternion().setFromAxisAngle(new Vector3(-.8,.5,-.3).normalize(),.32)
+const directLimit = Math.PI/4
 const view = new Quaternion()
 
 // Turn the camera on the way between the desk and the inspected console.
@@ -12,4 +16,12 @@ const view = new Quaternion()
 export function flightCamera(camera,desk,rotation,turned,focus) {
   view.copy(desk).invert().slerp(rotation,focus)
   return camera.copy(turned).multiply(view.invert())
+}
+
+// Whether the console flies between the desk and inspection along a single turn.
+// Decide only at either end, so that turning back midway cannot make a jump.
+export function fliesDirect(current,{target,focus,lift,swap,rotation}) {
+  if (!focus) return target==='inspect' && !swap
+  if (focus<1) return current
+  return target==='table' && lift===1 && !swap && rotation.angleTo(lean)<=directLimit
 }

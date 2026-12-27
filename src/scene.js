@@ -3,7 +3,7 @@ import { loadVariations } from './variations.js?v=5'
 import * as THREE from '../vendor/three.min.js?v=6'
 import { createTable } from './table.js?v=7'
 import { TableOrbit } from './orbit.js'
-import { flightCamera } from './flight.js'
+import { flightCamera, fliesDirect, lean } from './flight.js'
 import { DeskBox, brightness, place } from './box.js?v=7'
 import { loadCarton } from './carton.js?v=7'
 import { DeskCaps, brightness as capBrightness, createCapUniforms } from './caps.js?v=3'
@@ -16,10 +16,6 @@ const lights = {box:[brightness,1],cap:[capBrightness,.72],gum:[gumBrightness,.9
 const reaches = {console:.075,box:.105,cap:.075,gum:.1}
 // Milliseconds to open the box or to unwrap a gum.
 const openingTimes = {box:1600,gum:3100}
-// How the inspected console first leans, and how far from that someone can turn
-// it before the direct way back would bring the camera too low over the table.
-const lean = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(-.8,.5,-.3).normalize(),.32)
-const directLimit = Math.PI/4
 
 function studio(renderer,polished=false) {
   const w = 512, h = 256
@@ -599,9 +595,7 @@ export async function createScene(canvas,finish) {
     waiting = null
     // The box returns to the desk by itself. The game always needs the console.
     const toSwap = target==='close' ? 0 : Math.round(swap)
-    // Decide only at either end, so that turning back midway cannot make a jump.
-    if (!focus) direct = target==='inspect' && !swap
-    else if (focus===1) direct = target==='table' && lift===1 && !swap && rotation.angleTo(lean)<=directLimit
+    direct = fliesDirect(direct,{target,focus,lift,swap,rotation})
     const inspection = lid.amount || swap ? 1000 : 720
     const duration = target==='inspect' || lift ? inspection : 880 + 430*Math.abs(orbit.yaw)/Math.PI
     flight = {
