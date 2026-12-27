@@ -25,6 +25,7 @@ async function deskPrint(id) {
   return map
 }
 const closePrint = id => loadPrint(id,wrapperWidths[phone() ? 2 : 3])
+const carPrint = car => loadPrint('insert-'+car,insertWidths[phone() ? 0 : 1])
 const loadModel = name => new THREE.GLTFLoader().loadAsync(new URL(`../assets/${name}.glb?v=1`, import.meta.url).href)
 
 // All or nothing, without leaving a picture of a failed load in memory.
@@ -68,10 +69,9 @@ function shaded(material,uniforms,slot) {
 
 // The gum for the close look with paper that opens, the bare gum and the car.
 // It is only in memory while someone inspects it.
-async function loadOpening(item,slot,{renderer,scene,camera,uniforms,invalidate}) {
+async function loadOpening(item,slot,{items,pile,renderer,scene,camera,uniforms,invalidate}) {
   const [file,creases,paper,car] = await loadAll([
-    loadModel('gum-open'), loadPicture('creases'), closePrint(item.id),
-    loadPrint('insert-'+item.car,insertWidths[phone() ? 0 : 1])
+    loadModel('gum-open'), loadPicture('creases'), closePrint(item.id), carPrint(item.car)
   ])
   const model = file.scene, parts = {}
   model.traverse(part => { if (part.isMesh) parts[part.material.name] = part })
@@ -108,7 +108,7 @@ async function loadOpening(item,slot,{renderer,scene,camera,uniforms,invalidate}
       if (part.skeleton) skeletons.add(part.skeleton)
     })
     for (const skeleton of skeletons) skeleton.dispose()
-    for (const map of [wrapper.material.map,creases,car]) map.dispose()
+    for (const map of [wrapper.material.map,creases,insert.material.map]) map.dispose()
     for (const material of [shade,...colours.keys()]) material.dispose()
   }
   try {
@@ -144,22 +144,24 @@ async function loadOpening(item,slot,{renderer,scene,camera,uniforms,invalidate}
       kind:'gum', key:'gum'+slot, slot, model, rest:item.mesh, side:item.side, bounds, dispose,
       get design() { return item.id },
       get upended() { return item.side==='back' && flippedBack(item.id) },
-      upload() { for (const map of [wrapper.material.map,creases,car]) renderer.initTexture(map) },
+      upload() { for (const map of [wrapper.material.map,creases,insert.material.map]) renderer.initTexture(map) },
       open(amount) {
         pose(amount)
         const at = amount*steps, i = Math.min(steps-1,Math.floor(at))
         for (const end of ['min','max']) bounds[end].lerpVectors(smooth[i][end],smooth[i+1][end],at-i)
       },
       light(value) { for (const [material,colour] of colours) material.color.copy(colour).multiplyScalar(value) },
-      // Wrap this gum in another paper, here and on the desk. Resolves to false
-      // when a later choice has replaced this one.
+      // Take a gum with another wrapper and the car that belongs to it, here and on
+      // the desk. If it lies there already, both change places, so that all gums
+      // differ. Resolves to false when a later choice has replaced this one.
       change:async id => {
         const current = ++request
         if (id===item.id) return true
         const stale = () => disposed || current!==request
+        const other = items.find(one=>one!==item && one.id===id)
         let maps
         try {
-          maps = await loadAll([closePrint(id),deskPrint(id)])
+          maps = await loadAll([closePrint(id),carPrint(pile.cars[id]),...(other ? [] : [deskPrint(id)])])
         } catch (error) {
           if (stale()) return false
           throw error
@@ -168,12 +170,17 @@ async function loadOpening(item,slot,{renderer,scene,camera,uniforms,invalidate}
           for (const map of maps) map.dispose()
           return false
         }
-        for (const [i,material] of [wrapper.material,item.material].entries()) {
-          material.map.dispose()
-          material.map = maps[i]
-          renderer.initTexture(maps[i])
+        if (other) {
+          [item.material.map,other.material.map] = [other.material.map,item.material.map]
+          Object.assign(other,{id:item.id,car:item.car})
         }
-        item.id = id
+        const materials = [wrapper.material,insert.material,item.material]
+        for (const [i,map] of maps.entries()) {
+          materials[i].map.dispose()
+          materials[i].map = map
+          renderer.initTexture(map)
+        }
+        Object.assign(item,{id,car:pile.cars[id]})
         invalidate()
         return true
       }
@@ -199,7 +206,7 @@ export class DeskGums {
   // Loads after everything else. Without its pictures there is no pile.
   async load() {
     const {scene:model} = await loadModel('gum')
-    const pile = pickGums(), {items} = pile
+    const pile = pickGums(...this.size), {items} = pile
     // One picture after another, so that a phone never stops to take in all of them.
     const maps = []
     try {

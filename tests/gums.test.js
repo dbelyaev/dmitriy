@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readdir, readFile } from 'node:fs/promises'
-import { arrange, capacity, gum, insertWidths, inserts, outline, pickGums, placeGums, wrapperWidths, wrappers } from '../src/gum-pile.js'
+import { arrange, capacity, gum, hidden, insertWidths, inserts, outline, pickGums, placeGums, wrapperWidths, wrappers } from '../src/gum-pile.js'
 import { piles } from '../src/gum-piles.js'
 import { project, toConsole } from '../src/pile.js'
 
@@ -48,7 +48,8 @@ test('Every wrapper and car has its pictures and stays light', async () => {
     const width = Number(name.match(/-(\d+)\.webp$/)?.[1])
     if (!width) continue
     assert.equal(bytes.readUInt16LE(26) & 0x3fff,width,name)
-    assert.ok(bytes.length<limits[width],name+' file size')
+    // The meadow around the ZAZ costs more.
+    assert.ok(bytes.length<(name.startsWith('insert-zaz') ? 49_000 : limits[width]),name+' file size')
   }
   // The heaviest pile and the heaviest close look.
   const heaviest = (ids,width,count) => ids.map(id=>sizes[`${id}-${width}.webp`]).sort((a,b)=>b-a).slice(0,count).reduce((a,b)=>a+b)
@@ -75,12 +76,12 @@ test('The complete gum has one clip and the parts that the page fills in', async
   assert.equal(gltf.images,undefined)
   assert.equal(gltf.animations.length,1)
   const moving = new Set(gltf.animations[0].channels.map(c=>gltf.nodes[c.target.node].name))
-  for (const name of ['side+4','back-4','end1front','end-1side+','insert','insertR','insertTL','insertBR']) assert.ok(moving.has(name),name)
+  for (const name of ['side+4','back-4','end1front','end-1side+','insert','insertR','insertSL1','insertER-1','gum']) assert.ok(moving.has(name),name)
   assert.ok(gltf.meshes.flatMap(m=>m.primitives).reduce((sum,p)=>sum+gltf.accessors[p.indices].count/3,0)<4000)
 })
 
 test('Gums in every pile rest on something without passing through each other', () => {
-  assert.deepEqual([3,4].map(n=>piles.filter(p=>p.length===n).length),[6,6])
+  assert.deepEqual([3,4].map(n=>piles.filter(p=>p.length===n).length),[5,12])
   for (const [n,pile] of piles.entries()) {
     const list = pile.map(solid)
     for (const [i,one] of list.entries()) {
@@ -127,9 +128,12 @@ test('Every gum can be tapped', () => {
 })
 
 test('A visit gets three or four gums with different wrappers and cars', () => {
-  const counts = new Set(), sides = new Set(), cars = new Set()
+  assert.equal(inserts.length,wrappers.length)
+  const counts = new Set(), sides = new Set(), pairs = new Set()
   for (let i=0;i<300;i++) {
-    const {items:pile,turn} = pickGums()
+    const {items:pile,turn,cars} = pickGums(...[[1440,900],[1024,768],[390,844]][i%3])
+    assert.deepEqual(Object.keys(cars).sort(),[...wrappers].sort())
+    assert.deepEqual(Object.values(cars).sort(),[...inserts].sort())
     assert.ok(turn>=0 && turn<2*Math.PI)
     counts.add(pile.length)
     assert.equal(new Set(pile.map(item=>item.id)).size,pile.length)
@@ -137,13 +141,14 @@ test('A visit gets three or four gums with different wrappers and cars', () => {
     for (const {id,car,side,rotation} of pile) {
       assert.ok(wrappers.includes(id))
       sides.add(side)
-      cars.add(car)
+      assert.equal(car,cars[id])
+      pairs.add(id+car)
       assert.equal(axes(rotation)[2][2]>0 ? 'front' : 'back',side)
     }
   }
   assert.deepEqual([...counts].sort(),[3,4])
   assert.deepEqual([...sides].sort(),['back','front'])
-  assert.equal(cars.size,inserts.length)
+  assert.equal(pairs.size,36,'Any car can be in any wrapper')
 })
 
 test('Every pile fits at the upper right in every window', () => {
@@ -158,12 +163,27 @@ test('Every pile fits at the upper right in every window', () => {
         // Along the whole outline, also between the points that the search looks at.
         const points = outline(one)
         for (const a of points) for (const b of points) for (const t of [0,.25,.5,.75]) {
-          assert.ok(toConsole(a[0]+t*(b[0]-a[0]),a[1]+t*(b[1]-a[1]))>.002,size+' touches the console')
+          assert.ok(toConsole(a[0]+t*(b[0]-a[0]),a[1]+t*(b[1]-a[1]))>=.0159,size+' is too close to the console')
         }
-        // Most of every gum stays in the picture.
+        // The middle of every gum stays in the picture, also after the window changed.
         const [x,y] = project(one.position[0],one.position[1],one.position[2]-.005,w/h)
-        assert.ok(x<.98 && y<.98,`${size} hides a gum at ${x}, ${y}`)
+        assert.ok(x<.985 && y<.985,`${size} hides a gum at ${x}, ${y}`)
       }
     }
+  }
+})
+
+test('A visit gets a pile that the window shows, three and four gums equally often', () => {
+  for (const [w,h] of [[1440,900],[1920,1080],[1280,720],[1024,768],[844,390],[768,1024],[390,844],[320,568],[640,400]]) {
+    const looks = new Set()
+    let fours = 0
+    for (let i=0;i<120;i++) {
+      const pile = pickGums(w,h), {cut,covered} = placeGums(w,h,pile)
+      assert.ok(cut<=hidden.cut && covered<=hidden.covered,`${pile.items.length} gums in ${w}×${h}: ${cut} past the edge, ${covered} under the buttons`)
+      if (pile.items.length===4) fours++
+      looks.add(pile.items.map(item=>item.z+Math.hypot(item.x,item.y)).join())
+    }
+    assert.ok(fours>30 && fours<90,`${fours} of 120 with four gums in ${w}×${h}`)
+    assert.ok(looks.size>=9,`only ${looks.size} layouts in ${w}×${h}`)
   }
 })

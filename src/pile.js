@@ -26,7 +26,8 @@ export function pickPile(random=Math.random) {
 
 // The resting camera of scene.js. Its picture is at least this tall and wide.
 const yaw = .403, tilt = .696
-const height = aspect => Math.max(.142,.151/aspect)
+// Metres that the picture shows from top to bottom.
+export const height = aspect => Math.max(.142,.151/aspect)
 // Distance from a point to a rectangle around the origin.
 const spot = (x,y,halfWidth,halfHeight) => Math.hypot(Math.max(0,Math.abs(x)-halfWidth),Math.max(0,Math.abs(y)-halfHeight))
 const boxAngle = .8

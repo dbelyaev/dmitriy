@@ -14,7 +14,7 @@ const lights = {box:[brightness,1],cap:[capBrightness,.72],gum:[gumBrightness,.9
 // Half the width of the area with shadows. Open things reach further.
 const reaches = {console:.075,box:.105,cap:.075,gum:.1}
 // Milliseconds to open the box or to unwrap a gum.
-const openingTimes = {box:1600,gum:2600}
+const openingTimes = {box:1600,gum:3100}
 
 function studio(renderer,polished=false) {
   const w = 512, h = 256

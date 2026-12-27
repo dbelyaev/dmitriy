@@ -21,11 +21,11 @@ async function open(page,seed=11,{width,height}=size) {
   await page.goto('/')
   // The gums come last, which takes a while with software rendering on CI.
   await expect(page.locator('canvas')).toHaveAttribute('data-gums',/[34]/,{timeout:40000})
-  const pile = pickGums(seeded(seed)), places = arrange(pile,placeGums(width,height,pile))
-  return pile.items.map((item,i)=>{
+  const pile = pickGums(width,height,seeded(seed)), places = arrange(pile,placeGums(width,height,pile))
+  return Object.assign(pile.items.map((item,i)=>{
     const [x,y,z] = places[i].position, [u,v] = project(x,y,z-.0055,width/height)
     return {...item,x:(1+u)*width/2,y:(1-v)*height/2}
-  })
+  }),{cars:pile.cars})
 }
 const picture = async (page,clip={x:170,y:60,width:300,height:290}) => (await page.screenshot({clip})).toString('base64')
 // Ends before the round buttons, which may show the ring of the keyboard focus.
@@ -34,11 +34,11 @@ const number = page => page.locator('#gum-number')
 const label = id => String(1+wrappers.indexOf(id))
 const after = (id,step) => label(wrappers[(wrappers.indexOf(id)+step)%wrappers.length])
 async function hold(page,seed) {
-  const top = (await open(page,seed)).at(-1)
+  const pile = await open(page,seed), top = pile.at(-1)
   await page.mouse.click(top.x,top.y)
   await expect(number(page)).toHaveText(label(top.id))
   await expect(button(page,'Unwrap')).toBeEnabled()
-  return top
+  return Object.assign(top,{pile})
 }
 
 test.afterEach(async ({page}) => {
@@ -75,7 +75,7 @@ test('The unwrap button works from the keyboard', async ({page}) => {
 test('Visits differ', async ({page}) => {
   test.slow()
   const looks = new Set()
-  for (const seed of [3,4,5]) {
+  for (const seed of [3,40000,5]) {
     await page.unrouteAll()
     await open(page,seed)
     looks.add(await corner(page))
@@ -112,15 +112,77 @@ test('An open gum changes its wrapper, which stays in the pile', async ({page}) 
   await expect(number(page)).toHaveText(label(top.id))
 })
 
-test('A failed wrapper keeps the old one and can be retried', async ({page}) => {
+test('Every wrapper has its own car, also in an open gum', async ({page}) => {
+  const top = await hold(page), {cars} = top.pile, seen = []
+  page.on('request',r=>{ const car = r.url().match(/insert-(\w+)-896/); if (car) seen.push(car[1]) })
+  await button(page,'Unwrap').click()
+  const looks = new Set([await picture(page)])
+  const order = wrappers.map((_,i)=>wrappers[(wrappers.indexOf(top.id)+i+1)%wrappers.length])
+  for (const id of order) {
+    await button(page,'Next wrapper').click()
+    await expect(number(page)).toHaveText(label(id))
+    looks.add(await picture(page))
+  }
+  // Around once, back to the first car.
+  expect(seen).toEqual(order.map(id=>cars[id]))
+  expect(new Set(seen).size).toBe(6)
+  expect(looks.size).toBe(6)
+})
+
+test('A gum changes places with another one that has the wrapper', async ({page}) => {
+  // Here the other gum is not covered.
+  const pile = await open(page,15), top = pile.at(-1), requests = []
+  await page.mouse.click(top.x,top.y)
+  await expect(button(page,'Unwrap')).toBeEnabled()
+  const before = await corner(page)
+  page.on('request',r=>{ if (r.url().includes('-512.webp')) requests.push(r.url()) })
+  // Walk to the next wrapper that lies on the table.
+  let id = top.id
+  do {
+    id = wrappers[(wrappers.indexOf(id)+1)%wrappers.length]
+    await button(page,'Next wrapper').click()
+    await expect(number(page)).toHaveText(label(id))
+  } while (!pile.some(gum=>gum.id===id))
+  const last = wrappers[(wrappers.indexOf(id)+wrappers.length-1)%wrappers.length]
+  const other = pile.find(gum=>gum.id===id)
+  expect(await corner(page)).not.toBe(before)
+  // Only wrappers that did not lie there yet had to load for the desk.
+  expect(requests.length).toBe((wrappers.indexOf(id)-wrappers.indexOf(top.id)+wrappers.length)%wrappers.length-1)
+  await page.keyboard.press('Escape')
+  await expect(button(page,'Open the game')).toBeVisible()
+  // The other gum took what the first one had just before.
+  const car = page.waitForRequest(r=>r.url().includes('/insert-'))
+  await page.mouse.click(other.x,other.y)
+  expect((await car).url()).toContain('insert-'+pile.cars[last])
+  await expect(number(page)).toHaveText(label(last))
+})
+
+test('Quick clicks end with the last wrapper and its car', async ({page}) => {
+  const top = await hold(page)
+  await button(page,'Unwrap').click()
+  const first = await picture(page)
+  for (let i=0;i<2;i++) await button(page,'Next wrapper').click()
+  await expect(number(page)).toHaveText(after(top.id,2))
+  const settled = await picture(page)
+  expect(settled).not.toBe(first)
+  await button(page,'Next wrapper').click()
+  await expect(number(page)).toHaveText(after(top.id,3))
+  await button(page,'Previous wrapper').click()
+  await expect(number(page)).toHaveText(after(top.id,2))
+  await expect.poll(() => picture(page)).toBe(settled)
+})
+
+test('A failed wrapper or car keeps the old ones and can be retried', async ({page}) => {
   const top = await hold(page)
   const before = await picture(page)
-  await page.route('**/assets/gums/*-1024.webp*',route=>route.fulfill({body:'broken'}))
-  await button(page,'Next wrapper').click()
-  await expect(page.locator('#notice')).toHaveText('Could not load the chewing gum. Try again.')
-  await expect(number(page)).toHaveText(label(top.id))
-  expect(await picture(page)).toBe(before)
-  await page.unroute('**/assets/gums/*-1024.webp*')
+  for (const broken of ['**/assets/gums/kent-*-1024.webp*','**/assets/gums/insert-*.webp*']) {
+    await page.route(broken,route=>route.fulfill({body:'broken'}))
+    await button(page,'Next wrapper').click()
+    await expect(page.locator('#notice')).toHaveText('Could not load the chewing gum. Try again.')
+    await expect(number(page)).toHaveText(label(top.id))
+    expect(await picture(page)).toBe(before)
+    await page.unroute(broken)
+  }
   await button(page,'Next wrapper').click()
   await expect(number(page)).toHaveText(after(top.id,1))
 })
