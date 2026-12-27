@@ -37,9 +37,7 @@ const encoders = skins => ({
   })
 })
 // The page attaches the pictures and shows the white side of the paper from the same triangles.
-// Its desk is Z-up, like the scripts of the model, and a gum turns about its middle.
-function save(name,output,keep) {
-  const {gltf,view} = open(name)
+function keepPrints(gltf) {
   const materials = []
   for (const mesh of gltf.meshes) {
     mesh.primitives = mesh.primitives.filter(({material})=>gltf.materials[material].name!=='paper')
@@ -52,6 +50,21 @@ function save(name,output,keep) {
   }
   gltf.materials = materials
   delete gltf.extensions
+  return materials
+}
+function write(output,{gltf,binary}) {
+  const text = JSON.stringify(gltf), json = Buffer.from(text.padEnd(text.length+(4-text.length%4)%4))
+  const header = Buffer.alloc(20), second = Buffer.alloc(8)
+  header.write('glTF'); header.writeUInt32LE(2,4); header.writeUInt32LE(28+json.length+binary.length,8)
+  header.writeUInt32LE(json.length,12); header.write('JSON',16)
+  second.writeUInt32LE(binary.length); second.write('BIN\0',4)
+  const bytes = Buffer.concat([header,json,second,binary])
+  writeFileSync(join(root,'assets',output),bytes)
+  console.log(output,bytes.length,'bytes')
+}
+// Its desk is Z-up, like the scripts of the model, and a gum turns about its middle.
+function save(name,output,keep) {
+  const {gltf,view} = open(name), materials = keepPrints(gltf)
   const top = gltf.nodes[0]
   delete top.rotation
   delete top.translation
@@ -63,14 +76,7 @@ function save(name,output,keep) {
     }
   }
   assert.deepEqual(materials.map(m=>m.name),keep)
-  const text = JSON.stringify(packed.gltf), json = Buffer.from(text.padEnd(text.length+(4-text.length%4)%4))
-  const header = Buffer.alloc(20), second = Buffer.alloc(8)
-  header.write('glTF'); header.writeUInt32LE(2,4); header.writeUInt32LE(28+json.length+packed.binary.length,8)
-  header.writeUInt32LE(json.length,12); header.write('JSON',16)
-  second.writeUInt32LE(packed.binary.length); second.write('BIN\0',4)
-  const bytes = Buffer.concat([header,json,second,packed.binary])
-  writeFileSync(join(root,'assets',output),bytes)
-  console.log(output,bytes.length,'bytes')
+  write(output,packed)
 }
 save('turbo-gum.glb','gum.glb',['wrapper'])
 save('turbo-gum-open.glb','gum-open.glb',['wrapper','insert','gum'])
