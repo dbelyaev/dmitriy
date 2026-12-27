@@ -399,6 +399,32 @@ test.describe('With motion', () => {
     expect(await textures()).toBe(full)
   })
 
+  for (const [name,files] of [['Box','**/assets/carton-*.glb*'],['Cap','**/assets/caps/*back*']]) {
+    test(`Another wrapper cancels a loading ${name.toLowerCase()}`, async ({page}) => {
+      const top = await hold(page)
+      await button(page,'Unwrap').click()
+      await page.waitForTimeout(3600)
+      const doors = {}, close = async (key,pattern) => {
+        const opened = new Promise(resolve=>{ doors[key] = resolve })
+        await page.route(pattern,async route => { await opened; await route.continue() })
+      }
+      await close('thing',files)
+      await close('gum','**/insert-*')
+      const asked = page.waitForRequest(files), arrived = page.waitForResponse(files)
+      await button(page,name).click()
+      await asked
+      await button(page,'Next wrapper').click()
+      // The thing arrives first, but nobody wants it any more.
+      doors.thing()
+      await (await arrived).finished()
+      await page.waitForTimeout(1500)
+      doors.gum()
+      await expect(number(page)).toHaveText(after(top.id,1))
+      await expect(button(page,'Gum')).toHaveAttribute('aria-pressed','true')
+      await expect(button(page,'Unwrap')).toBeEnabled()
+    })
+  }
+
   test('The next gum also comes in while one wraps up or unwraps', async ({page}) => {
     const top = await hold(page), id = step => after(top.id,step)
     const wrapped = await picture(page)

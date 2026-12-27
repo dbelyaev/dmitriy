@@ -448,6 +448,8 @@ export async function createScene(canvas,finish) {
   // Another design of the held cap or gum. Calls `shown` when it is in the picture.
   // Resolves to false if something else has replaced it.
   async function change(id,shown) {
+    // A box or another thing that is still loading must not come in instead.
+    forgetPending()
     const thing = held
     if (thing.kind!=='gum') {
       if (!await thing.change(id)) return false
