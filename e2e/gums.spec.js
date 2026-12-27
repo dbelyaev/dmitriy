@@ -58,6 +58,11 @@ test('A gum opens up close, unwraps, wraps and returns to the pile', async ({pag
   await page.keyboard.press('Escape')
   await expect(button(page,'Open the game')).toBeVisible()
   await expect.poll(() => corner(page)).toBe(desk)
+  // It comes back the way it was left.
+  await page.mouse.click(top.x,top.y)
+  await button(page,'Wrap up').click()
+  await page.keyboard.press('Escape')
+  await expect(button(page,'Open the game')).toBeVisible()
   await page.mouse.click(top.x,top.y)
   await expect(button(page,'Unwrap')).toBeVisible()
   await expect.poll(() => picture(page)).toBe(wrapped)
@@ -98,18 +103,46 @@ test('The pile only loads the wrappers it shows, small ones on phones', async ({
   }
 })
 
-test('An open gum changes its wrapper, which stays in the pile', async ({page}) => {
-  const top = await hold(page)
+test('Every gum remembers whether it is unwrapped', async ({page}) => {
+  // Here another gum is not covered, and it keeps its wrapper.
+  const top = await hold(page,15), {pile} = top
+  const wrapped = await picture(page)
   await button(page,'Unwrap').click()
+  await expect.poll(() => picture(page)).not.toBe(wrapped)
+  const opened = await picture(page)
+  // The next one has never been unwrapped.
   await button(page,'Next wrapper').click()
   await expect(number(page)).toHaveText(after(top.id,1))
-  await expect(button(page,'Wrap up')).toBeVisible()
-  await page.keyboard.press('Escape')
-  await expect(button(page,'Open the game')).toBeVisible()
-  await page.mouse.click(top.x,top.y)
+  await expect(button(page,'Unwrap')).toBeVisible()
+  await button(page,'Next wrapper').click()
+  await expect(number(page)).toHaveText(after(top.id,2))
+  await expect(button(page,'Unwrap')).toBeVisible()
+  await button(page,'Previous wrapper').click()
   await expect(number(page)).toHaveText(after(top.id,1))
   await button(page,'Previous wrapper').click()
   await expect(number(page)).toHaveText(label(top.id))
+  await expect(button(page,'Wrap up')).toBeVisible()
+  await expect.poll(() => picture(page)).toBe(opened)
+  // Through the box, the console and the desk.
+  await button(page,'Box').click()
+  await expect(button(page,'Open the box')).toBeVisible()
+  await button(page,'Gum').click()
+  await expect(button(page,'Wrap up')).toBeVisible()
+  await expect.poll(() => picture(page)).toBe(opened)
+  await button(page,'Console').click()
+  await button(page,'Gum').click()
+  await expect(button(page,'Wrap up')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(button(page,'Open the game')).toBeVisible()
+  const other = pile.find(gum=>gum.id===wrappers[(wrappers.indexOf(top.id)+4)%6])
+  await page.mouse.click(other.x,other.y)
+  await expect(number(page)).toHaveText(label(other.id))
+  await expect(button(page,'Unwrap')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(button(page,'Open the game')).toBeVisible()
+  await page.mouse.click(top.x,top.y)
+  await expect(button(page,'Wrap up')).toBeVisible()
+  await expect.poll(() => picture(page)).toBe(opened)
 })
 
 test('Every wrapper has its own car, also in an open gum', async ({page}) => {
@@ -121,6 +154,8 @@ test('Every wrapper has its own car, also in an open gum', async ({page}) => {
   for (const id of order) {
     await button(page,'Next wrapper').click()
     await expect(number(page)).toHaveText(label(id))
+    if (id!==top.id) await button(page,'Unwrap').click()
+    await expect(button(page,'Wrap up')).toBeVisible()
     looks.add(await picture(page))
   }
   // Around once, back to the first car.
@@ -211,8 +246,8 @@ test('The game and the caps work without the gums', async ({page}) => {
   await expect(button(page,'Game A (игра А)')).toBeVisible()
 })
 
-test('Box, cap and gum replace each other and free their video memory', async ({page}) => {
-  test.slow()
+// Counts what is in video memory. Call it before the page opens.
+async function track(page) {
   await page.addInitScript(() => {
     const gl = WebGL2RenderingContext.prototype
     window.alive = {}
@@ -222,7 +257,12 @@ test('Box, cap and gum replace each other and free their video memory', async ({
       gl['delete'+kind] = function(one) { live.delete(one); remove.call(this,one) }
     }
   })
-  const alive = kind => page.evaluate(kind => window.alive[kind].size,kind)
+  return (kind='Texture') => page.evaluate(kind => window.alive[kind].size,kind)
+}
+
+test('Box, cap and gum replace each other and free their video memory', async ({page}) => {
+  test.slow()
+  const alive = await track(page)
   const top = (await open(page)).at(-1)
   await page.waitForTimeout(300)
   const textures = await alive('Texture'), buffers = await alive('Buffer')
@@ -253,6 +293,79 @@ test('Box, cap and gum replace each other and free their video memory', async ({
 test.describe('With motion', () => {
   test.use({reducedMotion:'no-preference'})
   test.slow()
+
+  test('Gums in different states slide past each other', async ({page}) => {
+    const textures = await track(page), top = await hold(page), id = step => after(top.id,step)
+    const full = await textures()
+    const wrapped = await picture(page)
+    await button(page,'Unwrap').click()
+    await page.waitForTimeout(3600)
+    const opened = await picture(page)
+    // Two pictures of the gum and one for the desk, unless it lies there already.
+    await page.clock.install()
+    const freeze = async () => page.clock.pauseAt(await page.evaluate(() => Date.now())+50)
+    const go = async (step,name='Next wrapper') => {
+      const loaded = step ? page.waitForResponse(r=>r.url().includes(`insert-${top.pile.cars[wrappers[(wrappers.indexOf(top.id)+step)%6]]}-`)) : null
+      await button(page,name).click()
+      await loaded
+      await expect(page.locator('#notice')).toBeHidden()
+    }
+    await freeze()
+    await go(1)
+    // The old gum and its button stay until it has left. Unwrap does nothing now.
+    await page.clock.runFor(150)
+    await expect(number(page)).toHaveText(label(top.id))
+    await expect(button(page,'Wrap up')).toBeVisible()
+    await button(page,'Wrap up').click()
+    await expect(button(page,'Wrap up')).toBeVisible()
+    // Quick clicks end with the last one.
+    await go(2)
+    await page.clock.runFor(900)
+    await expect(number(page)).toHaveText(id(2))
+    await expect(button(page,'Unwrap')).toBeVisible()
+    expect(await picture(page)).not.toBe(wrapped)
+    // Unwrap and leave it in the middle. It counts as unwrapped.
+    await button(page,'Unwrap').click()
+    await page.clock.runFor(700)
+    await go(3)
+    await page.clock.runFor(900)
+    await expect(number(page)).toHaveText(id(3))
+    await expect(button(page,'Unwrap')).toBeVisible()
+    await go(2,'Previous wrapper')
+    await page.clock.runFor(900)
+    await expect(number(page)).toHaveText(id(2))
+    await expect(button(page,'Wrap up')).toBeVisible()
+    // Turning back in the middle brings the same gum back.
+    const before = await picture(page)
+    await go(3)
+    await page.clock.runFor(150)
+    expect(await picture(page)).not.toBe(before)
+    await go(0,'Previous wrapper')
+    await page.clock.runFor(900)
+    await expect(number(page)).toHaveText(id(2))
+    expect(await picture(page)).toBe(before)
+    // Leaving in the middle keeps it too.
+    await go(3)
+    await page.clock.runFor(150)
+    await button(page,'Console').click()
+    await page.clock.runFor(900)
+    await button(page,'Gum').click()
+    await page.clock.runFor(900)
+    await expect(number(page)).toHaveText(id(2))
+    await expect(button(page,'Wrap up')).toBeVisible()
+    expect(await picture(page)).toBe(before)
+    expect(await textures()).toBe(full)
+    await go(3)
+    await page.clock.runFor(150)
+    await page.keyboard.press('Escape')
+    await page.clock.runFor(1500)
+    await expect(button(page,'Open the game')).toBeVisible()
+    await page.clock.resume()
+    await page.mouse.click(top.x,top.y)
+    await expect(number(page)).toHaveText(id(2))
+    await expect(button(page,'Wrap up')).toBeVisible()
+    expect(opened).not.toBe(wrapped)
+  })
 
   test('Leaving halfway wraps the gum, and turning back halfway works', async ({page}) => {
     const top = await hold(page)

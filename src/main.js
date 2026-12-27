@@ -257,11 +257,11 @@ async function main() {
   async function changeDesign(kind,step) {
     const {held} = view, list = kind==='cap' ? designs : wrappers
     if (pose!=='inspect' || held?.kind!==kind) return
-    const from = list.indexOf(wanted?.held===held ? wanted.id : held.design)
+    const from = list.indexOf(wanted?.held===held ? wanted.id : view.nextDesign)
     const choice = wanted = {held,id:list[(from+step+list.length)%list.length]}
     await wait(kind,async () => {
       try {
-        if (await held.change(choice.id)) showTools()
+        await view.change(choice.id,showTools)
       } finally {
         if (wanted===choice) wanted = null
       }

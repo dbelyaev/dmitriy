@@ -117,6 +117,11 @@ export async function createScene(canvas,finish) {
   let waitingArrived = null
   // `open` is where the lid or the paper is going, `amount` where it is now.
   const lid = {open:false,amount:0,motion:null}
+  // Wrappers of the gums that someone has left open, until the page reloads.
+  const unwrapped = new Set()
+  // The wrapper and the car of the next gum, loaded and waiting for the one in
+  // the picture to leave.
+  let nextGum = null
   const heldRotation = model.quaternion.clone()
   let turning = null
   const boxView = new THREE.Vector3(), centre = new THREE.Vector3()
@@ -146,6 +151,8 @@ export async function createScene(canvas,finish) {
     lift = THREE.MathUtils.lerp(fromLift,target==='inspect' ? 1 : 0,progress)
     swap = THREE.MathUtils.lerp(fromSwap,toSwap,progress)
     if (target!=='inspect') lid.amount = fromLid*Math.max(0,1-1.6*progress)
+    // The table has to be gone, or the paper would cut through it.
+    else if (lid.open) lid.amount = Math.max(0,1.6*progress-.6)
     away = fromAway*(1-progress)
     if (fromLift || lift) renderer.shadowMap.needsUpdate = true
     if (t<1) return
@@ -166,11 +173,13 @@ export async function createScene(canvas,finish) {
     renderer.shadowMap.needsUpdate = true
     if (t<1) return
     exchange = null
-    if (!waiting) return
-    install(waiting)
-    waiting = null
+    if (waiting) {
+      install(waiting)
+      waiting = null
+      waitingArrived?.()
+    } else if (nextGum) showNext()
+    else return
     exchange = {from:1,to:0,start:now}
-    waitingArrived?.()
   }
   function updateTurn(now) {
     const t = elapsed(now,turning.start,520)
@@ -414,22 +423,81 @@ export async function createScene(canvas,finish) {
     else install(next)
     return true
   }
-  function install(next) {
+  function install(thing) {
+    dropNext()
     if (held) scene.remove(held.model)
     held?.dispose()
     // Another print of the same box keeps its position and its open lid.
-    const changed = held?.kind!==next.kind
-    held = next
-    next.upload()
-    next.model.visible = false
+    const changed = held?.kind!==thing.kind
+    held = thing
+    thing.upload()
+    thing.model.visible = false
     if (changed) {
-      lid.open = false
-      lid.amount = 0
-      lid.motion = null
+      restoreLid()
       if (swap) resetView()
     }
-    scene.add(next.model)
+    scene.add(thing.model)
     invalidate(true)
+  }
+  // A gum comes back the way it was left. Everything else starts closed.
+  function restoreLid() {
+    lid.open = held.kind==='gum' && unwrapped.has(held.design)
+    lid.amount = lid.open ? 1 : 0
+    lid.motion = null
+  }
+  // Another design of the held cap or gum. Calls `shown` when it is in the picture.
+  // Resolves to false if something else has replaced it.
+  async function change(id,shown) {
+    const thing = held
+    if (thing.kind!=='gum') {
+      if (!await thing.change(id)) return false
+      shown()
+      return true
+    }
+    const print = await thing.load(id)
+    if (!print) return false
+    if (thing!==held || subject!=='gum' || flight) {
+      print.drop()
+      return false
+    }
+    // The gum in the picture is on its way out. It turns back or another one follows.
+    if (nextGum) {
+      if (id===thing.design) dropNext()
+      else {
+        nextGum.drop()
+        nextGum = {...print,shown}
+      }
+      return true
+    }
+    if (id===thing.design) return true
+    nextGum = {...print,shown}
+    // If both look alike, only the pictures change and a running clip goes on.
+    const alike = unwrapped.has(id)===lid.open
+    if (alike || reduced.matches) showNext(alike)
+    else {
+      targetScale = 1
+      exchange = {from:away,to:1,start:performance.now()}
+    }
+    invalidate(true)
+    return true
+  }
+  function showNext(alike=false) {
+    const {show,shown} = nextGum
+    nextGum = null
+    show()
+    if (!alike) {
+      restoreLid()
+      resetView()
+      scale = targetScale = 1
+    }
+    shown()
+  }
+  function dropNext() {
+    if (!nextGum) return
+    nextGum.drop()
+    nextGum = null
+    if (exchange?.to) exchange = {from:away,to:0,start:performance.now()}
+    invalidate()
   }
   function resetView() {
     turning = null
@@ -448,6 +516,7 @@ export async function createScene(canvas,finish) {
   }
   function release() {
     forgetPending()
+    dropNext()
     if (held) scene.remove(held.model)
     held?.dispose()
     held = null
@@ -461,6 +530,7 @@ export async function createScene(canvas,finish) {
   function present(kind,arrived) {
     if (kind==='console') forgetPending()
     if (kind===subject && !waiting) return
+    dropNext()
     choose(kind)
     targetScale = 1
     if (waiting) {
@@ -481,8 +551,11 @@ export async function createScene(canvas,finish) {
   }
   // Opens the box or unwraps the gum, and back.
   function openHeld(open) {
+    // Not while the next gum is about to appear, which has a state of its own.
+    if (nextGum) return
     const to = open ? 1 : 0
     lid.open = open
+    if (held.kind==='gum') unwrapped[open ? 'add' : 'delete'](held.design)
     // Turn the box around if its opening end points away. A gum always turns.
     const hidden = open && (held.kind==='gum' || boxView.set(1,0,0).applyQuaternion(heldRotation).z<.15)
     lid.motion = {from:lid.amount,to,start:performance.now(),turnFrom:hidden ? heldRotation.clone() : null}
@@ -496,7 +569,9 @@ export async function createScene(canvas,finish) {
       scale = 1
       choose(kind)
       swap = kind==='console' ? 0 : 1
+      lid.amount = 0
     }
+    dropNext()
     targetScale = scale
     swapping = lid.motion = exchange = turning = null
     waiting?.dispose()
@@ -534,6 +609,7 @@ export async function createScene(canvas,finish) {
     model, variations, finish:chosen.name, box, get camera() { return camera },
     get frames() { return renderer.info.render.frame },
     invalidate, hit, fly, orbit, atTable, pauseOrbit, rotate, magnify,
-    caps, gums, prepare, release, present, openHeld, flip, get held() { return held }, get heldOpen() { return lid.open }
+    caps, gums, prepare, release, present, openHeld, change, flip,
+    get held() { return held }, get heldOpen() { return lid.open }, get nextDesign() { return nextGum?.id ?? held?.design }
   }
 }

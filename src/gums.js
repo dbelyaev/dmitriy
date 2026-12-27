@@ -69,7 +69,7 @@ function shaded(material,uniforms,slot) {
 
 // The gum for the close look with paper that opens, the bare gum and the car.
 // It is only in memory while someone inspects it.
-async function loadOpening(item,slot,{items,pile,renderer,scene,camera,uniforms,invalidate}) {
+async function loadOpening(item,slot,{items,pile,renderer,scene,camera,uniforms}) {
   const [file,creases,paper,car] = await loadAll([
     loadModel('gum-open'), loadPicture('creases'), closePrint(item.id), carPrint(item.car)
   ])
@@ -151,38 +151,42 @@ async function loadOpening(item,slot,{items,pile,renderer,scene,camera,uniforms,
         for (const end of ['min','max']) bounds[end].lerpVectors(smooth[i][end],smooth[i+1][end],at-i)
       },
       light(value) { for (const [material,colour] of colours) material.color.copy(colour).multiplyScalar(value) },
-      // Take a gum with another wrapper and the car that belongs to it, here and on
-      // the desk. If it lies there already, both change places, so that all gums
-      // differ. Resolves to false when a later choice has replaced this one.
-      change:async id => {
+      // Load another wrapper and the car that belongs to it. Call `show` or `drop`
+      // on the result. Resolves to null when a later choice has replaced this one.
+      load:async id => {
         const current = ++request
-        if (id===item.id) return true
+        if (id===item.id) return {id,show() {},drop() {}}
         const stale = () => disposed || current!==request
-        const other = items.find(one=>one!==item && one.id===id)
+        const onDesk = () => items.find(one=>one!==item && one.id===id)
         let maps
         try {
-          maps = await loadAll([closePrint(id),carPrint(pile.cars[id]),...(other ? [] : [deskPrint(id)])])
+          maps = await loadAll([closePrint(id),carPrint(pile.cars[id]),...(onDesk() ? [] : [deskPrint(id)])])
         } catch (error) {
-          if (stale()) return false
+          if (stale()) return null
           throw error
         }
+        const drop = () => { for (const map of maps) map.dispose() }
         if (stale()) {
-          for (const map of maps) map.dispose()
-          return false
+          drop()
+          return null
         }
-        if (other) {
-          [item.material.map,other.material.map] = [other.material.map,item.material.map]
-          Object.assign(other,{id:item.id,car:item.car})
+        // Now, because a frame in the middle of the motion has no time for it.
+        for (const map of maps) renderer.initTexture(map)
+        // If this wrapper lies on the desk already, both gums change places, so that all differ.
+        const show = () => {
+          const other = onDesk()
+          if (other) {
+            [item.material.map,other.material.map] = [other.material.map,item.material.map]
+            Object.assign(other,{id:item.id,car:item.car})
+          }
+          const materials = [wrapper.material,insert.material,item.material]
+          for (const [i,map] of maps.entries()) {
+            materials[i].map.dispose()
+            materials[i].map = map
+          }
+          Object.assign(item,{id,car:pile.cars[id]})
         }
-        const materials = [wrapper.material,insert.material,item.material]
-        for (const [i,map] of maps.entries()) {
-          materials[i].map.dispose()
-          materials[i].map = map
-          renderer.initTexture(map)
-        }
-        Object.assign(item,{id,car:pile.cars[id]})
-        invalidate()
-        return true
+        return {id,show,drop}
       }
     }
   } catch (error) {
