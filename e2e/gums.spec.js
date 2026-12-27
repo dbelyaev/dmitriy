@@ -367,6 +367,37 @@ test.describe('With motion', () => {
     expect(opened).not.toBe(wrapped)
   })
 
+  test('A gum asked for again while it slides in keeps no second set of pictures', async ({page}) => {
+    const textures = await track(page), top = await hold(page), full = await textures()
+    const car = top.pile.cars[wrappers[(wrappers.indexOf(top.id)+1)%6]]
+    await button(page,'Unwrap').click()
+    await page.waitForTimeout(3600)
+    await page.clock.install()
+    await page.clock.pauseAt(await page.evaluate(() => Date.now())+50)
+    const loaded = page.waitForResponse(r=>r.url().includes(`insert-${car}-`))
+    await button(page,'Next wrapper').click()
+    await loaded
+    await expect(page.locator('#notice')).toBeHidden()
+    // It is ready to come in. Whatever is asked for from now on arrives late.
+    await page.waitForTimeout(500)
+    let release
+    const gate = new Promise(resolve=>{ release = resolve })
+    await page.route('**/insert-*',async route => { await gate; await route.continue() })
+    const again = page.waitForRequest(r=>r.url().includes(`insert-${car}-`))
+    await button(page,'Next wrapper').click()
+    await button(page,'Previous wrapper').click()
+    await again
+    await page.clock.runFor(900)
+    await expect(number(page)).toHaveText(after(top.id,1))
+    const late = page.waitForResponse(r=>r.url().includes(`insert-${car}-`))
+    release()
+    await late
+    await expect(page.locator('#notice')).toBeHidden()
+    await expect(number(page)).toHaveText(after(top.id,1))
+    await page.waitForTimeout(500)
+    expect(await textures()).toBe(full)
+  })
+
   test('The next gum also comes in while one wraps up or unwraps', async ({page}) => {
     const top = await hold(page), id = step => after(top.id,step)
     const wrapped = await picture(page)

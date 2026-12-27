@@ -23,6 +23,19 @@ function open(name) {
   }
   return {gltf,view}
 }
+// Bone weights are always one or zero. Points are whole steps of 5 µm, which the bones
+// and the node of the bare gum turn back into millimetres.
+const encoders = skins => ({
+  WEIGHTS_0:values=>({array:Uint8Array.from(values,x=>Math.round(x*255)),componentType:5121,normalized:true}),
+  ...(skins && {
+    POSITION(values) {
+      const array = new Int16Array(values.length/3*4)
+      values.forEach((x,i)=>{ array[Math.floor(i/3)*4+i%3] = Math.round(x*steps) })
+      return {array,componentType:5122,byteStride:8}
+    },
+    matrix:values=>({array:Float32Array.from(values,(x,i)=>i%16<12 ? x/steps : x),componentType:5126})
+  })
+})
 // The page attaches the pictures and shows the white side of the paper from the same triangles.
 // Its desk is Z-up, like the scripts of the model, and a gum turns about its middle.
 function save(name,output,keep) {
@@ -42,22 +55,9 @@ function save(name,output,keep) {
   const top = gltf.nodes[0]
   delete top.rotation
   delete top.translation
-  // Bone weights are always one or zero. Points are whole steps of 5 µm, which the bones
-  // and the node of the bare gum turn back into millimetres.
-  const encode = {
-    WEIGHTS_0:values=>({array:Uint8Array.from(values,x=>Math.round(x*255)),componentType:5121,normalized:true}),
-    ...(gltf.skins && {
-      POSITION(values) {
-        const array = new Int16Array(values.length/3*4)
-        values.forEach((x,i)=>{ array[Math.floor(i/3)*4+i%3] = Math.round(x*steps) })
-        return {array,componentType:5122,byteStride:8}
-      },
-      matrix:values=>({array:Float32Array.from(values,(x,i)=>i%16<12 ? x/steps : x),componentType:5126})
-    })
-  }
-  const packed = repack(gltf,view,{generator:'tools/bake-gums.js',encode})
+  const packed = repack(gltf,view,{generator:'tools/bake-gums.js',encode:encoders(gltf.skins)})
   if (gltf.skins) {
-    packed.gltf.nodes.find(node=>node.name==='gum').scale = Array(3).fill(1/steps)
+    packed.gltf.nodes.find(node=>node.name==='gum').scale = new Array(3).fill(1/steps)
     for (const {min,max,componentType} of packed.gltf.accessors) if (componentType===5122) {
       for (const list of [min,max]) list.forEach((x,i)=>{ list[i] = Math.round(x*steps) })
     }
@@ -85,8 +85,8 @@ const jobs = [
   {name:'creases',width:creaseWidth,quality:80,limit:10_000}
 ]
 async function work() {
-  for (let job; (job = jobs.shift());) {
-    const {name,width,quality,limit} = job
+  while (jobs.length) {
+    const job = jobs.shift(), {name,width,quality,limit} = job
     const output = join(folder,name==='creases' ? 'creases.webp' : `${name}-${width}.webp`)
     await promisify(execFile)(cwebp,['-quiet','-m','6','-q',String(quality),'-sharp_yuv','-resize',String(width),'0',
       join(source,'pictures',name+'.webp'),'-o',output])

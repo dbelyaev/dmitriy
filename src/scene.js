@@ -460,16 +460,18 @@ export async function createScene(canvas,finish) {
       print.drop()
       return false
     }
-    // The gum in the picture is on its way out. It turns back or another one follows.
-    if (nextGum) {
-      if (id===thing.design) dropNext()
-      else {
-        nextGum.drop()
-        nextGum = {...print,shown}
-      }
+    // This gum is in the picture already. It turns back if it was on its way out.
+    if (id===thing.design) {
+      print.drop()
+      dropNext()
       return true
     }
-    if (id===thing.design) return true
+    // Another one follows the gum that is on its way out.
+    if (nextGum) {
+      nextGum.drop()
+      nextGum = {...print,shown}
+      return true
+    }
     nextGum = {...print,shown}
     // If both look alike, only the pictures change. Halfway through the clip there
     // is just white paper to see, so then the next one has to come in.
@@ -556,7 +558,10 @@ export async function createScene(canvas,finish) {
     if (nextGum) return
     const to = open ? 1 : 0
     lid.open = open
-    if (held.kind==='gum') unwrapped[open ? 'add' : 'delete'](held.design)
+    if (held.kind==='gum') {
+      if (open) unwrapped.add(held.design)
+      else unwrapped.delete(held.design)
+    }
     // Turn the box around if its opening end points away. A gum always turns.
     const hidden = open && (held.kind==='gum' || boxView.set(1,0,0).applyQuaternion(heldRotation).z<.15)
     lid.motion = {from:lid.amount,to,start:performance.now(),turnFrom:hidden ? heldRotation.clone() : null}

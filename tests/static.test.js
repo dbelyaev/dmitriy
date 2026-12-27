@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
+import { readFile, readdir } from 'node:fs/promises'
 import { modelKeys } from './model-keys.js'
 
 const root = new URL('../', import.meta.url)
@@ -56,6 +56,19 @@ test('The page can load its local ES modules without npm dependencies', async ()
   const { connectDevice } = await import('../src/device.js')
   assert.equal(typeof createScene, 'function')
   assert.equal(typeof connectDevice, 'function')
+})
+
+test('Every module has one version, so that no file loads twice', async () => {
+  const names = (await readdir(new URL('src/',root))).filter(name=>name.endsWith('.js')).map(name=>'src/'+name)
+  const versions = {}
+  for (const name of ['index.html',...names]) {
+    const text = await readFile(new URL(name,root),'utf8')
+    for (const [,path,version] of text.matchAll(/["']([\w./-]+\.js)(\?v=\d+)?["']/g)) {
+      const file = new URL(path,new URL(name,root)).pathname
+      versions[file] ??= version
+      assert.equal(version,versions[file],`${path} in ${name}`)
+    }
+  }
 })
 
 test('Every physical key has a labelled HTML button in the close view', async () => {
