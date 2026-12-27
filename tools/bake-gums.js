@@ -1,5 +1,5 @@
 // Optional offline rebuild of the chewing gums on the table: pictures, shapes and piles.
-// node tools/bake-gums.js <turbo-gum/revisions/r04/build-001> [absolute-path-to-cwebp]
+// node tools/bake-gums.js <turbo-gum/revisions/r05/build-001> [absolute-path-to-cwebp]
 // Requires cwebp.
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
@@ -76,12 +76,12 @@ save('turbo-gum.glb','gum.glb',['wrapper'])
 save('turbo-gum-open.glb','gum-open.glb',['wrapper','insert','gum'])
 
 const names = open('turbo-gum.glb').gltf.extensions.KHR_materials_variants.variants.map(v=>v.name)
-const inserts = ['cagiva','civic','bmw','porsche','lancia','zaz']
+const inserts = ['cagiva','civic','dodge','lincoln','lancia','zaz']
 const folder = join(root,'assets/gums')
 mkdirSync(folder,{recursive:true})
 const jobs = [
   ...names.flatMap(name=>wrapperWidths.map(width=>({name,width,quality:width>512 ? 70 : 72,limit:150_000}))),
-  ...inserts.flatMap(name=>insertWidths.map(width=>({name:'insert-'+name,width,quality:72,limit:name==='zaz' ? 48_000 : 36_000}))),
+  ...inserts.flatMap(name=>insertWidths.map(width=>({name:'insert-'+name,width,quality:72,limit:48_000}))),
   {name:'creases',width:creaseWidth,quality:80,limit:10_000}
 ]
 async function work() {

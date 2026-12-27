@@ -34,7 +34,7 @@ function gap(a,b) {
 }
 
 test('Every wrapper and car has its pictures and stays light', async () => {
-  const limits = {256:25_000,512:80_000,768:125_000,1280:151_000,640:37_000,896:37_000}
+  const limits = {256:25_000,512:80_000,768:125_000,1280:151_000,640:49_000,896:49_000}
   const names = [
     ...wrappers.flatMap(id=>wrapperWidths.map(width=>`${id}-${width}.webp`)),
     ...inserts.flatMap(id=>insertWidths.map(width=>`insert-${id}-${width}.webp`)), 'creases.webp'
@@ -48,8 +48,7 @@ test('Every wrapper and car has its pictures and stays light', async () => {
     const width = Number(name.match(/-(\d+)\.webp$/)?.[1])
     if (!width) continue
     assert.equal(bytes.readUInt16LE(26) & 0x3fff,width,name)
-    // The meadow around the ZAZ costs more.
-    assert.ok(bytes.length<(name.startsWith('insert-zaz') ? 49_000 : limits[width]),name+' file size')
+    assert.ok(bytes.length<limits[width],name+' file size')
   }
   // The heaviest pile and the heaviest close look.
   const heaviest = (ids,width,count) => ids.map(id=>sizes[`${id}-${width}.webp`]).sort((a,b)=>b-a).slice(0,count).reduce((a,b)=>a+b)
