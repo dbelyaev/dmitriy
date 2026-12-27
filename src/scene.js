@@ -1,11 +1,20 @@
 import { stripLights } from './polish.js'
 import { loadVariations } from './variations.js?v=5'
-import * as THREE from '../vendor/three.min.js?v=5'
-import { createTable } from './table.js?v=6'
+import * as THREE from '../vendor/three.min.js?v=6'
+import { createTable } from './table.js?v=7'
 import { TableOrbit } from './orbit.js'
-import { DeskBox, brightness, place } from './box.js?v=6'
-import { loadCarton } from './carton.js?v=6'
-import { DeskCaps, brightness as capBrightness, createCapUniforms } from './caps.js?v=2'
+import { DeskBox, brightness, place } from './box.js?v=7'
+import { loadCarton } from './carton.js?v=7'
+import { DeskCaps, brightness as capBrightness, createCapUniforms } from './caps.js?v=3'
+import { DeskGums, brightness as gumBrightness, createGumUniforms } from './gums.js?v=1'
+
+// How bright a held thing is on the desk and up close. Card and paper this near
+// to the lamp would lose their colours at full brightness.
+const lights = {box:[brightness,1],cap:[capBrightness,.72],gum:[gumBrightness,.92]}
+// Half the width of the area with shadows. Open things reach further.
+const reaches = {console:.075,box:.105,cap:.075,gum:.1}
+// Milliseconds to open the box or to unwrap a gum.
+const openingTimes = {box:1600,gum:2600}
 
 function studio(renderer,polished=false) {
   const w = 512, h = 256
@@ -52,10 +61,10 @@ export async function createScene(canvas,finish) {
   const boxLimits = new THREE.Box3()
   const foreshortening = new THREE.Matrix4()
   const fit = new THREE.Matrix4()
-  const capUniforms = createCapUniforms()
+  const capUniforms = createCapUniforms(), gumUniforms = createGumUniforms()
   const device = new URL('../assets/avtoslalom.glb?v=5', import.meta.url).href
   const [table, asset] = await Promise.all([
-    createTable(capUniforms), new THREE.GLTFLoader().loadAsync(device)
+    createTable({...capUniforms,...gumUniforms}), new THREE.GLTFLoader().loadAsync(device)
   ])
   const model = asset.scene
   const variations = await loadVariations(asset,()=>studio(renderer,true))
@@ -95,8 +104,9 @@ export async function createScene(canvas,finish) {
     scene, renderer, invalidate, camera:()=>camera, uniforms:table.material.uniforms, reduced:()=>reduced.matches
   })
   const caps = new DeskCaps({scene,renderer,invalidate,camera:()=>camera,uniforms:capUniforms,reduced:()=>reduced.matches})
+  const gums = new DeskGums({scene,renderer,invalidate,camera:()=>camera,uniforms:gumUniforms,reduced:()=>reduced.matches})
   let lift = 0, scale = 1, targetScale = 1
-  // The console shares the close look with one other thing, the box or a cap,
+  // The console shares the close look with one other thing, the box, a cap or a gum,
   // which is `held`. 0 shows the console and 1 the held one. The other waits
   // outside of the picture.
   let subject = 'console', swap = 0, swapping = null
@@ -105,7 +115,7 @@ export async function createScene(canvas,finish) {
   // `held` is out of the picture, and only then moves into video memory.
   let waiting = null, exchange = null, away = 0
   let waitingArrived = null
-  // `open` is where the lid is going, `amount` where it is now.
+  // `open` is where the lid or the paper is going, `amount` where it is now.
   const lid = {open:false,amount:0,motion:null}
   const heldRotation = model.quaternion.clone()
   let turning = null
@@ -113,6 +123,9 @@ export async function createScene(canvas,finish) {
   const placed = model.quaternion.clone().setFromAxisAngle(new THREE.Vector3(0,0,1),place.angle)
   const restPosition = new THREE.Vector3(), restRotation = placed.clone()
   const holding = kind => swap>0 && held?.kind===kind
+  // On upright phones the buttons take two more rows above an unwrapped gum. The
+  // share of the height that remains, and how far its middle lies lower.
+  let roomShare = .78, roomDrop = 0
   let focus = 0, aspect = 1, flight = null, paused = false
   let request = 0, lastDraw = -Infinity, dirty = true
   const atTable = () => focus===0 && !flight && !paused && !document.hidden
@@ -178,9 +191,9 @@ export async function createScene(canvas,finish) {
     if (turning) updateTurn(now)
     if (lid.motion) {
       const {from,to,start,turnFrom} = lid.motion
-      const t = elapsed(now,start,1600*Math.abs(to-from))
+      const t = elapsed(now,start,(openingTimes[held?.kind] ?? 0)*Math.abs(to-from))
       lid.amount = THREE.MathUtils.lerp(from,to,t)
-      if (turnFrom) heldRotation.slerpQuaternions(turnFrom,openView(turn),THREE.MathUtils.smoothstep(t,0,.4))
+      if (turnFrom) heldRotation.slerpQuaternions(turnFrom,held.kind==='gum' ? unwrapView(turn) : openView(turn),THREE.MathUtils.smoothstep(t,0,.4))
       if (t===1) lid.motion = null
       renderer.shadowMap.needsUpdate = true
     }
@@ -212,29 +225,29 @@ export async function createScene(canvas,finish) {
     const desk = table.material.uniforms.opacity.value
     const boxEntering = holding('box') ? box.update(dt,0,1-THREE.MathUtils.smoothstep(lift,0,.3)) : box.update(dt,resting*desk,resting)
     const capsEntering = caps.update(dt,resting*desk,holding('cap') ? held.slot : -1,lift)
-    const entering = boxEntering || capsEntering
+    const gumsEntering = gums.update(dt,resting*desk,holding('gum') ? held.slot : -1,lift)
+    const entering = boxEntering || capsEntering || gumsEntering
     renderer.render(scene,camera)
     if (flight || swapping || exchange || turning || lid.motion || (entering && focus<1) || scale!==targetScale || (atTable() && !orbit.held && !reduced.matches)) schedule()
   }
   // Height of the picture that fits a turned object above the hint.
-  function fitted(limits,quaternion,distance,perspective,width,smallest=.11) {
+  function fitted(limits,quaternion,distance,perspective,width,smallest=.11,share=.78) {
     // Project the corners onto the pivot plane by dividing by 1 - z/d.
     foreshortening.elements[11] = perspective ? -1/distance : 0
     fit.makeRotationFromQuaternion(quaternion).premultiply(foreshortening)
     rotatedBounds.copy(limits).applyMatrix4(fit)
     // Fit the taller half before applying the user's zoom.
     const span = 2*Math.max(rotatedBounds.max.y,-rotatedBounds.min.y)
-    return Math.max(smallest,width/aspect,span/.78)
+    return Math.max(smallest,width/aspect,span/share)
   }
   // The held thing travels between its place on the desk and the pivot. It
   // rises on the way so that it passes above the console.
-  function poseHeld(aside) {
+  function poseHeld(aside,drop) {
     if (!held) return
     held.model.visible = swap>0
     if (!swap) return
-    // Card this close to the lamp would lose its colours at full brightness.
-    held.light(held.kind==='cap' ? THREE.MathUtils.lerp(capBrightness,.72,focus) : THREE.MathUtils.lerp(brightness,1,focus))
-    if (held.kind==='cap') {
+    held.light(THREE.MathUtils.lerp(...lights[held.kind],focus))
+    if (held.rest) {
       restPosition.copy(held.rest.position)
       restRotation.copy(held.rest.quaternion)
     } else {
@@ -246,11 +259,12 @@ export async function createScene(canvas,finish) {
     limits.getCenter(centre).applyQuaternion(thing.quaternion)
     thing.position.copy(restPosition).lerp(centre.negate().add(pivot),focus)
     thing.position.x -= aside*Math.max(1-swap,away)
+    if (held.kind==='gum') thing.position.y -= drop*lid.amount*focus
     thing.position.z += .05*Math.sin(Math.PI*focus)
   }
   function pose() {
-    // The framing below depends on how far the lid sticks out.
-    if (swap && held?.kind==='box') held.open(lid.amount)
+    // The framing below depends on how far the lid sticks out or how far the paper lies open.
+    if (swap) held?.open?.(lid.amount)
     // Straighten large turns before zooming in, so a sideways case still
     // fits the viewport if the user clicks during a spring return.
     const zoom = THREE.MathUtils.lerp(focus,focus*focus,Math.min(1,Math.abs(orbit.yaw)))
@@ -280,9 +294,12 @@ export async function createScene(canvas,finish) {
       if (swap && held) {
         held.bounds.getCenter(centre)
         boxLimits.copy(held.bounds).translate(centre.negate())
-        // A cap is much smaller than the box, so the camera comes closer.
-        const size = held.kind==='cap' ? fitted(boxLimits,heldRotation,distance,turnProgress,.053,.066) :
-          fitted(boxLimits,heldRotation,distance,turnProgress,THREE.MathUtils.lerp(.152,.19,lid.amount))
+        // Caps and gums are much smaller than the box, so the camera comes closer.
+        const {lerp} = THREE.MathUtils, [width,smallest,share] = {
+          box:[lerp(.152,.19,lid.amount)], cap:[.053,.066],
+          gum:[lerp(.056,.1,lid.amount),lerp(.058,.09,lid.amount),lerp(.78,roomShare,lid.amount)]
+        }[held.kind]
+        const size = fitted(boxLimits,heldRotation,distance,turnProgress,width,smallest,share)
         inspection = THREE.MathUtils.lerp(inspection,size,swap)
       }
       height += (inspection/scale-close)*lift
@@ -292,7 +309,7 @@ export async function createScene(canvas,finish) {
     const gone = swap*THREE.MathUtils.smoothstep(lift,.4,1)
     model.position.x = pivot.x+aside*gone
     model.visible = gone<1
-    poseHeld(aside)
+    poseHeld(aside,height*roomDrop)
     const half = height/2
     if (turnProgress) {
       // Match the framing at the pivot. Zoom changes only the field of view.
@@ -312,7 +329,11 @@ export async function createScene(canvas,finish) {
     renderer.setPixelRatio(Math.min(devicePixelRatio,2,Math.sqrt(4000000/(w*h))))
     renderer.setSize(w,h,false)
     aspect = w/h
+    const upright = w<=700 && w<h
+    roomShare = upright ? Math.min(.78,1-262/h) : .78
+    roomDrop = upright ? 41/h : 0
     caps.resize(aspect)
+    gums.resize(w,h)
     pose()
     invalidate()
   }
@@ -328,6 +349,8 @@ export async function createScene(canvas,finish) {
     if (ray.intersectObject(model,true).length) return {kind:'console'}
     const slot = caps.hit(ray)
     if (slot>=0) return {kind:'cap',slot}
+    const piece = gums.hit(ray)
+    if (piece>=0) return {kind:'gum',slot:piece}
     return box.hit(ray.ray) ? {kind:'box'} : null
   }
   // Show the front and the end that opens.
@@ -335,17 +358,22 @@ export async function createScene(canvas,finish) {
     quaternion.setFromAxisAngle(axis.set(1,0,0),.2)
     return quaternion.multiply(tilted.setFromAxisAngle(axis.set(0,1,0),-.62))
   }
-  // Lean the cap a little towards the side that faces up on the desk.
-  function capView(quaternion,side) {
+  // Lean a cap or a gum a little towards the side that faces up on the desk.
+  function capView(quaternion,{side,upended}) {
     quaternion.setFromAxisAngle(axis.set(1,0,0),-.22)
     quaternion.multiply(tilted.setFromAxisAngle(axis.set(0,1,0),-.3))
     if (side==='back') quaternion.multiply(tilted.setFromAxisAngle(axis.set(0,1,0),Math.PI))
+    if (upended) quaternion.multiply(tilted.setFromAxisAngle(axis.set(0,0,1),Math.PI))
     return quaternion
   }
-  // An open box needs a wider lit area for its flaps.
+  // The paper closes on the back. Everything inside opens towards the viewer.
+  function unwrapView(quaternion) {
+    quaternion.setFromAxisAngle(axis.set(1,0,0),-.3)
+    return quaternion.multiply(tilted.setFromAxisAngle(axis.set(0,1,0),Math.PI-.16))
+  }
   function choose(kind) {
     subject = kind
-    const reach = kind==='box' ? .105 : .075
+    const reach = reaches[kind]
     Object.assign(daylight.shadow.camera,{left:-reach,right:reach,top:reach,bottom:-reach})
     daylight.shadow.camera.updateProjectionMatrix()
   }
@@ -353,7 +381,8 @@ export async function createScene(canvas,finish) {
   // for the same thing shares one download.
   function prepare(kind,slot) {
     if (kind==='box') return ready('box'+box.kind,()=>loadCarton(box.kind,{renderer,scene,camera:()=>camera}))
-    return ready('cap'+slot,()=>caps.take(slot))
+    const pile = kind==='cap' ? caps : gums
+    return ready(kind+slot,()=>pile.take(slot))
   }
   async function ready(key,load) {
     if (held?.key===key) {
@@ -404,7 +433,8 @@ export async function createScene(canvas,finish) {
   }
   function resetView() {
     turning = null
-    if (held?.kind==='cap') capView(heldRotation,held.side)
+    if (held?.kind==='gum' && lid.open) unwrapView(heldRotation)
+    else if (held?.rest) capView(heldRotation,held)
     else openView(heldRotation)
   }
   function forgetPending() {
@@ -449,11 +479,12 @@ export async function createScene(canvas,finish) {
     turning ??= {start:performance.now(),done:0}
     invalidate()
   }
-  function openBox(open) {
+  // Opens the box or unwraps the gum, and back.
+  function openHeld(open) {
     const to = open ? 1 : 0
     lid.open = open
-    // Turn the box around if its opening end points away.
-    const hidden = open && boxView.set(1,0,0).applyQuaternion(heldRotation).z<.15
+    // Turn the box around if its opening end points away. A gum always turns.
+    const hidden = open && (held.kind==='gum' || boxView.set(1,0,0).applyQuaternion(heldRotation).z<.15)
     lid.motion = {from:lid.amount,to,start:performance.now(),turnFrom:hidden ? heldRotation.clone() : null}
     invalidate(true)
   }
@@ -485,7 +516,7 @@ export async function createScene(canvas,finish) {
     const angle = Math.hypot(dx,dy)
     if (!angle) return
     turn.setFromAxisAngle(axis.set(dy,dx,0).normalize(),angle)
-    if (subject==='box' && lid.motion) lid.motion.turnFrom = null
+    if (subject!=='console' && lid.motion) lid.motion.turnFrom = null
     const turned = subject==='console' ? rotation : heldRotation
     turned.premultiply(turn).normalize()
     invalidate(true)
@@ -503,6 +534,6 @@ export async function createScene(canvas,finish) {
     model, variations, finish:chosen.name, box, get camera() { return camera },
     get frames() { return renderer.info.render.frame },
     invalidate, hit, fly, orbit, atTable, pauseOrbit, rotate, magnify,
-    caps, prepare, release, present, openBox, flip, get held() { return held }, get boxOpen() { return lid.open }
+    caps, gums, prepare, release, present, openHeld, flip, get held() { return held }, get heldOpen() { return lid.open }
   }
 }

@@ -27,8 +27,15 @@ export function pickPile(random=Math.random) {
 // The resting camera of scene.js. Its picture is at least this tall and wide.
 const yaw = .403, tilt = .696
 const height = aspect => Math.max(.142,.151/aspect)
-const outside = (x,y,halfWidth,halfHeight) => Math.hypot(Math.max(0,Math.abs(x)-halfWidth),Math.max(0,Math.abs(y)-halfHeight))
+// Distance from a point to a rectangle around the origin.
+const spot = (x,y,halfWidth,halfHeight) => Math.hypot(Math.max(0,Math.abs(x)-halfWidth),Math.max(0,Math.abs(y)-halfHeight))
 const boxAngle = .8
+// Distance to the console and to the box on the desk.
+export const toConsole = (x,y) => spot(x,y,.056,.0335)
+export function toBox(x,y) {
+  const bx = x+.124, by = y-.034, c = Math.cos(boxAngle), s = Math.sin(boxAngle)
+  return spot(c*bx+s*by,c*by-s*bx,.0585,.0355)
+}
 
 // Desk position to the picture, from -1 to 1 on both axes with y up.
 export function project(x,y,z,aspect) {
@@ -43,9 +50,7 @@ export function placePile(aspect,floor=-.005) {
   const h = height(aspect), wide = 2*pileRadius/(h*aspect), tall = 2*pileRadius*Math.cos(tilt)/h
   let best = {cost:Infinity}
   for (let x=-.14;x<=.06;x+=.0025) for (let y=-.18;y<=-.02;y+=.0025) {
-    if (outside(x,y,.056,.0335)<pileRadius+.004) continue
-    const bx = x+.124, by = y-.034, c = Math.cos(boxAngle), s = Math.sin(boxAngle)
-    if (outside(c*bx+s*by,c*by-s*bx,.0585,.0355)<pileRadius+.004) continue
+    if (toConsole(x,y)<pileRadius+.004 || toBox(x,y)<pileRadius+.004) continue
     const [u,v] = project(x,y,floor,aspect)
     if (u>-.05) continue
     const cut = Math.max(0,wide-1-u)/wide+Math.max(0,tall-1-v)/tall

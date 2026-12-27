@@ -22,6 +22,7 @@ async function open(page,seed=11,{width,height}=size) {
   await page.goto('/')
   // The caps come last, which takes a while with software rendering on CI.
   await expect(caps(page)).toHaveAttribute('data-caps',/[456]/,{timeout:40000})
+  await expect(caps(page)).toHaveAttribute('data-gums',/[34]/,{timeout:40000})
   const pile = pickPile(seeded(seed)), at = placePile(width/height)
   const discs = pile.map(({x,y})=>({x:1000*x,y:1000*y}))
   return pile.map((item,i)=>{

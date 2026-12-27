@@ -1,4 +1,4 @@
-import * as THREE from '../vendor/three.min.js?v=5'
+import * as THREE from '../vendor/three.min.js?v=6'
 
 // The complete box for the close look, with an inside and an opening end.
 // It is only in memory while someone inspects it.

@@ -1,0 +1,244 @@
+import { test, expect } from '@playwright/test'
+import { readFile } from 'node:fs/promises'
+import { arrange, pickGums, placeGums, wrappers } from '../src/gum-pile.js'
+import { project } from '../src/pile.js'
+
+const button = (page, name) => page.getByRole('button', {name, exact:true})
+const size = {width:640,height:400}
+
+test.use({locale:'en',reducedMotion:'reduce',viewport:size,screen:{width:1280,height:800}})
+
+const generator = 'seed => () => { seed = seed*48271%2147483647; return seed/2147483647 }'
+const seeded = new Function('return '+generator)()
+// Opens the page with a known pile and returns the gums with the place of the upper one.
+async function open(page,seed=11,{width,height}=size) {
+  await page.route('**/src/gum-pile.js*',async route => {
+    const source = await readFile(new URL('../src/gum-pile.js',import.meta.url),'utf8')
+    const body = source.replace('random=Math.random',`random=(${generator})(${seed})`)
+    expect(body).not.toBe(source)
+    await route.fulfill({contentType:'text/javascript',body})
+  })
+  await page.goto('/')
+  // The gums come last, which takes a while with software rendering on CI.
+  await expect(page.locator('canvas')).toHaveAttribute('data-gums',/[34]/,{timeout:40000})
+  const pile = pickGums(seeded(seed)), places = arrange(pile,placeGums(width,height,pile))
+  return pile.items.map((item,i)=>{
+    const [x,y,z] = places[i].position, [u,v] = project(x,y,z-.0055,width/height)
+    return {...item,x:(1+u)*width/2,y:(1-v)*height/2}
+  })
+}
+const picture = async (page,clip={x:170,y:60,width:300,height:290}) => (await page.screenshot({clip})).toString('base64')
+// Ends before the round buttons, which may show the ring of the keyboard focus.
+const corner = page => picture(page,{x:340,y:0,width:240,height:170})
+const number = page => page.locator('#gum-number')
+const label = id => String(1+wrappers.indexOf(id))
+const after = (id,step) => label(wrappers[(wrappers.indexOf(id)+step)%wrappers.length])
+async function hold(page,seed) {
+  const top = (await open(page,seed)).at(-1)
+  await page.mouse.click(top.x,top.y)
+  await expect(number(page)).toHaveText(label(top.id))
+  await expect(button(page,'Unwrap')).toBeEnabled()
+  return top
+}
+
+test.afterEach(async ({page}) => {
+  expect(await page.pageErrors()).toEqual([])
+})
+
+test('A gum opens up close, unwraps, wraps and returns to the pile', async ({page}) => {
+  const pile = await open(page), top = pile.at(-1)
+  const desk = await corner(page)
+  await page.mouse.click(top.x,top.y)
+  await expect(button(page,'Gum')).toHaveAttribute('aria-pressed','true')
+  await expect(number(page)).toHaveText(label(top.id))
+  const wrapped = await picture(page)
+  await button(page,'Unwrap').click()
+  await expect(button(page,'Wrap up')).toBeVisible()
+  await expect.poll(() => picture(page)).not.toBe(wrapped)
+  await page.keyboard.press('Escape')
+  await expect(button(page,'Open the game')).toBeVisible()
+  await expect.poll(() => corner(page)).toBe(desk)
+  await page.mouse.click(top.x,top.y)
+  await expect(button(page,'Unwrap')).toBeVisible()
+  await expect.poll(() => picture(page)).toBe(wrapped)
+})
+
+test('The unwrap button works from the keyboard', async ({page}) => {
+  await hold(page)
+  await page.locator('#gum-unwrap').focus()
+  await page.keyboard.press('Enter')
+  await expect(button(page,'Wrap up')).toBeFocused()
+  await page.keyboard.press('Space')
+  await expect(button(page,'Unwrap')).toBeFocused()
+})
+
+test('Visits differ', async ({page}) => {
+  test.slow()
+  const looks = new Set()
+  for (const seed of [3,4,5]) {
+    await page.unrouteAll()
+    await open(page,seed)
+    looks.add(await corner(page))
+  }
+  expect(looks.size).toBe(3)
+})
+
+test('The pile only loads the wrappers it shows, small ones on phones', async ({browser}) => {
+  for (const [screen,small,large,car] of [[{width:390,height:844},256,768,640],[{width:1280,height:800},512,1024,896]]) {
+    const context = await browser.newContext({viewport:size,screen})
+    const page = await context.newPage(), requests = []
+    page.on('request',r=>{ if (r.url().includes('/assets/gum')) requests.push(r.url().match(/assets\/([\w/-]+)/)[1]) })
+    const pile = await open(page), top = pile.at(-1)
+    expect(requests.sort()).toEqual(['gum',...pile.map(({id})=>`gums/${id}-${small}`)].sort())
+    requests.length = 0
+    await page.mouse.click(top.x,top.y)
+    await expect(button(page,'Unwrap')).toBeVisible()
+    expect(requests.sort()).toEqual(['gum-open','gums/creases',`gums/${top.id}-${large}`,`gums/insert-${top.car}-${car}`].sort())
+    await context.close()
+  }
+})
+
+test('An open gum changes its wrapper, which stays in the pile', async ({page}) => {
+  const top = await hold(page)
+  await button(page,'Unwrap').click()
+  await button(page,'Next wrapper').click()
+  await expect(number(page)).toHaveText(after(top.id,1))
+  await expect(button(page,'Wrap up')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(button(page,'Open the game')).toBeVisible()
+  await page.mouse.click(top.x,top.y)
+  await expect(number(page)).toHaveText(after(top.id,1))
+  await button(page,'Previous wrapper').click()
+  await expect(number(page)).toHaveText(label(top.id))
+})
+
+test('A failed wrapper keeps the old one and can be retried', async ({page}) => {
+  const top = await hold(page)
+  const before = await picture(page)
+  await page.route('**/assets/gums/*-1024.webp*',route=>route.fulfill({body:'broken'}))
+  await button(page,'Next wrapper').click()
+  await expect(page.locator('#notice')).toHaveText('Could not load the chewing gum. Try again.')
+  await expect(number(page)).toHaveText(label(top.id))
+  expect(await picture(page)).toBe(before)
+  await page.unroute('**/assets/gums/*-1024.webp*')
+  await button(page,'Next wrapper').click()
+  await expect(number(page)).toHaveText(after(top.id,1))
+})
+
+test('A gum that cannot open leaves the camera at the desk and can be retried', async ({page}) => {
+  const top = (await open(page)).at(-1)
+  await page.route('**/assets/gum-open.glb*',route=>route.fulfill({body:'broken'}))
+  await page.mouse.click(top.x,top.y)
+  await expect(page.locator('#notice')).toHaveText('Could not load the chewing gum. Try again.')
+  await expect(page.locator('#inspect-tools')).toBeHidden()
+  await page.unroute('**/assets/gum-open.glb*')
+  await page.mouse.click(top.x,top.y)
+  await expect(button(page,'Unwrap')).toBeVisible()
+})
+
+test('The game and the caps work without the gums', async ({page}) => {
+  await page.route('**/assets/gums/**',route=>route.fulfill({body:'broken'}))
+  const warned = page.waitForEvent('console',m=>m.text().startsWith('The gums are unavailable'))
+  await page.goto('/')
+  await warned
+  await button(page,'Inspect the console').click()
+  await expect(button(page,'Cap')).toBeVisible()
+  await expect(button(page,'Gum')).toBeHidden()
+  await page.keyboard.press('Escape')
+  await button(page,'Open the game').click()
+  await expect(button(page,'Game A (игра А)')).toBeVisible()
+})
+
+test('Box, cap and gum replace each other and free their video memory', async ({page}) => {
+  test.slow()
+  await page.addInitScript(() => {
+    const gl = WebGL2RenderingContext.prototype
+    window.alive = {}
+    for (const kind of ['Texture','Buffer']) {
+      const create = gl['create'+kind], remove = gl['delete'+kind], live = window.alive[kind] = new Set()
+      gl['create'+kind] = function() { const made = create.call(this); live.add(made); return made }
+      gl['delete'+kind] = function(one) { live.delete(one); remove.call(this,one) }
+    }
+  })
+  const alive = kind => page.evaluate(kind => window.alive[kind].size,kind)
+  const top = (await open(page)).at(-1)
+  await page.waitForTimeout(300)
+  const textures = await alive('Texture'), buffers = await alive('Buffer')
+  for (let i=0;i<2;i++) {
+    await page.mouse.click(top.x,top.y)
+    await expect(button(page,'Unwrap')).toBeVisible()
+    // The wrapper, its creases, the car and the bones.
+    await expect.poll(() => alive('Texture')).toBe(textures+4)
+    await button(page,'Unwrap').click()
+    await button(page,'Next wrapper').click()
+    await expect(page.locator('#notice')).toBeHidden()
+    await expect.poll(() => alive('Texture')).toBe(textures+4)
+    await button(page,'Cap').click()
+    await expect(button(page,'Turn over')).toBeVisible()
+    await expect.poll(() => alive('Texture')).toBe(textures+2)
+    await button(page,'Gum').click()
+    await expect(button(page,'Unwrap')).toBeVisible()
+    await button(page,'Box').click()
+    await expect(button(page,'Open the box')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(button(page,'Open the game')).toBeVisible()
+    await expect.poll(() => alive('Texture')).toBe(textures)
+    // The first visit fills the shared buffers of the cap.
+    if (i) await expect.poll(() => alive('Buffer')).toBeLessThanOrEqual(buffers+8)
+  }
+})
+
+test.describe('With motion', () => {
+  test.use({reducedMotion:'no-preference'})
+  test.slow()
+
+  test('Leaving halfway wraps the gum, and turning back halfway works', async ({page}) => {
+    const top = await hold(page)
+    const shown = await picture(page)
+    await page.clock.install()
+    await page.clock.pauseAt(await page.evaluate(() => Date.now())+100)
+    await button(page,'Unwrap').click()
+    await page.clock.runFor(1200)
+    const half = await picture(page)
+    expect(half).not.toBe(shown)
+    await page.clock.runFor(200)
+    expect(await picture(page)).not.toBe(half)
+    // Back and forth in the middle of the clip.
+    await button(page,'Wrap up').click()
+    await page.clock.runFor(300)
+    await button(page,'Unwrap').click()
+    await page.clock.runFor(4000)
+    const opened = await picture(page)
+    await page.clock.runFor(500)
+    expect(await picture(page)).toBe(opened)
+    await button(page,'Wrap up').click()
+    await page.clock.runFor(1000)
+    await page.keyboard.press('Escape')
+    await page.clock.runFor(1500)
+    await expect(button(page,'Open the game')).toBeVisible()
+    await page.clock.resume()
+    await page.mouse.click(top.x,top.y)
+    await expect(button(page,'Unwrap')).toBeVisible()
+  })
+})
+
+test('The gum controls fit small screens in every language', async ({page}) => {
+  await hold(page)
+  for (const [width,height] of [[390,844],[844,390],[320,568],[720,900],[1280,800]]) {
+    await page.setViewportSize({width,height})
+    for (const [language,label] of [['English','Unwrap'],['Norsk bokmål','Pakk ut'],['Русский','Развернуть']]) {
+      await page.locator('#language').click()
+      await button(page,language).click()
+      await expect(page.locator('#gum-unwrap')).toHaveText(label)
+      const covered = await page.evaluate(() => [...document.querySelectorAll('#inspect-tools button:not([hidden]), nav button')]
+        .filter(e => e.offsetParent).filter(e => {
+          const {x,y,width:w,height:h} = e.getBoundingClientRect()
+          return x<0 || x+w>innerWidth || [[x+3,y+h/2],[x+w-3,y+h/2],[x+w/2,y+h/2]].some(([a,b])=>!e.contains(document.elementFromPoint(a,b)))
+        }).map(e=>e.id || e.dataset.subject))
+      expect(covered,language+' at '+width+'×'+height).toEqual([])
+      // Both groups of buttons have at most one row each.
+      const rows = await page.evaluate(() => new Set([...document.querySelectorAll('#subjects button')].map(e=>e.getBoundingClientRect().y)).size)
+      expect(rows,language+' at '+width+'×'+height).toBe(1)
+    }
+  }
+})

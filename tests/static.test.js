@@ -19,11 +19,14 @@ test('Static resources contain actual files after Git LFS checkout', async () =>
     ['assets/variations.webp', 8, 'WEBP'],
     ['assets/walnut.webp', 8, 'WEBP'],
     ['previews/desk.jpg', 0, '\xff\xd8\xff'],
+    ['previews/gum.jpg', 0, '\xff\xd8\xff'],
     ['previews/play.jpg', 0, '\xff\xd8\xff'],
     ['favicon.svg', 0, '<svg'],
     ['favicon.png', 0, '\x89PNG'],
     ['assets/share.jpg', 0, '\xff\xd8\xff'],
-    ['vendor/three.min.js', 0, '/*!']
+    ['vendor/three.min.js', 0, '/*!'],
+    ['assets/gum.glb', 0, 'glTF'],
+    ['assets/gum-open.glb', 0, 'glTF']
   ]
   for (const [name, offset, magic] of files) {
     const bytes = await readFile(new URL(name, root))
