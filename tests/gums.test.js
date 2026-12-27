@@ -128,11 +128,13 @@ test('Every gum can be tapped', () => {
 
 test('A visit gets three or four gums with different wrappers and cars', () => {
   assert.equal(inserts.length,wrappers.length)
-  const counts = new Set(), sides = new Set(), pairs = new Set()
+  const counts = new Set(), sides = new Set(), dealt = new Set()
   for (let i=0;i<300;i++) {
     const {items:pile,turn,cars} = pickGums(...[[1440,900],[1024,768],[390,844]][i%3])
     assert.deepEqual(Object.keys(cars).sort(),[...wrappers].sort())
     assert.deepEqual(Object.values(cars).sort(),[...inserts].sort())
+    assert.equal(cars['kent-1986-red'],'zaz')
+    for (const [id,car] of Object.entries(cars)) dealt.add(id+car)
     assert.ok(turn>=0 && turn<2*Math.PI)
     counts.add(pile.length)
     assert.equal(new Set(pile.map(item=>item.id)).size,pile.length)
@@ -141,13 +143,12 @@ test('A visit gets three or four gums with different wrappers and cars', () => {
       assert.ok(wrappers.includes(id))
       sides.add(side)
       assert.equal(car,cars[id])
-      pairs.add(id+car)
       assert.equal(axes(rotation)[2][2]>0 ? 'front' : 'back',side)
     }
   }
   assert.deepEqual([...counts].sort(),[3,4])
   assert.deepEqual([...sides].sort(),['back','front'])
-  assert.equal(pairs.size,36,'Any car can be in any wrapper')
+  assert.equal(dealt.size,26,'Any other car can be in any other wrapper')
 })
 
 test('Every pile fits at the upper right in every window', () => {

@@ -15,6 +15,7 @@ export const spacing = .016
 // How much of a pile may lie past the edge of the picture and under the round buttons.
 export const hidden = {cut:.006,covered:.02}
 export { wrappers, inserts }
+const red = 'kent-1986-red'
 // Later sheets were printed with the back the other way up.
 export const flippedBack = id => id.startsWith('kent-1993')
 
@@ -29,6 +30,9 @@ export function pickGums(width,height,random=Math.random) {
   const draw = list => list.splice(Math.floor(random()*list.length),1)[0]
   const count = random()<.5 ? 3 : 4, layouts = piles.filter(pile=>pile.length===count)
   const free = [...inserts], cars = Object.fromEntries(wrappers.map(id=>[id,draw(free)]))
+  // The ZAZ hides in red paper only.
+  const found = wrappers.find(id=>cars[id]==='zaz')
+  ;[cars[red],cars[found]] = [cars[found],cars[red]]
   const papers = [...wrappers], ids = Array.from({length:count},()=>draw(papers))
   const turn = 2*Math.PI*random()
   let best = null

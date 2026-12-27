@@ -161,6 +161,7 @@ test('Every wrapper has its own car, also in an open gum', async ({page}) => {
   // Around once, back to the first car.
   expect(seen).toEqual(order.map(id=>cars[id]))
   expect(new Set(seen).size).toBe(6)
+  expect(seen[order.indexOf('kent-1986-red')]).toBe('zaz')
   expect(looks.size).toBe(6)
 })
 
