@@ -71,6 +71,13 @@ test('Every module has one version, so that no file loads twice', async () => {
   }
 })
 
+test('Every file with browser tests has its own job', async () => {
+  const workflow = await readFile(new URL('.github/workflows/validate.yml',root),'utf8')
+  const jobs = workflow.match(/^ +file: \[(.+)\]$/m)[1].split(', ')
+  const files = (await readdir(new URL('e2e/',root))).filter(name=>name.endsWith('.spec.js'))
+  assert.deepEqual(jobs.sort(),files.map(name=>name.replace('.spec.js','')).sort())
+})
+
 test('Every physical key has a labelled HTML button in the close view', async () => {
   const controls = modelKeys.map(key=>key.id)
   const html = await readFile(new URL('index.html',root),'utf8')

@@ -38,11 +38,11 @@ jobs:
     permissions:
       contents: read
 
-    # Software rendering is slow, so two runners share the tests.
+    # Software rendering is slow, so every test file has its own runner.
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        file: [caps, gums, homepage]
 
     steps:
       - name: Checkout repository
@@ -58,7 +58,7 @@ jobs:
 
       - name: Build and smoke-test the static site
         env:
-          SHARD: ${{ matrix.shard }}
+          FILE: ${{ matrix.file }}
         run: |
-          npm run test:browser -- --fully-parallel --shard="$SHARD/2"
+          npm run test:browser -- --fully-parallel "e2e/$FILE.spec.js"
           git diff --exit-code -- vendor/three.min.js
