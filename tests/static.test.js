@@ -63,7 +63,7 @@ test('Every module has one version, so that no file loads twice', async () => {
   const versions = {}
   for (const name of ['index.html',...names]) {
     const text = await readFile(new URL(name,root),'utf8')
-    for (const [,path,version] of text.matchAll(/["']([\w./-]+\.js)(\?v=\d+)?["']/g)) {
+    for (const [,path,version=''] of text.matchAll(/["']([\w./-]+\.js)(\?v=\d+)?["']/g)) {
       const file = new URL(path,new URL(name,root)).pathname
       versions[file] ??= version
       assert.equal(version,versions[file],`${path} in ${name}`)
