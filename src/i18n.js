@@ -1,4 +1,4 @@
-import { strings, pickLanguage } from './strings.js?v=11'
+import { strings, pickLanguage } from './strings.js?v=12'
 
 const storageKey = 'im23.lang'
 let saved = null

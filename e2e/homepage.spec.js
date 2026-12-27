@@ -749,6 +749,8 @@ test.describe('Close look at the box', () => {
     await expect(button(page,'Game A (игра А)')).toBeVisible()
     await expect(page.locator('#inspect-tools')).toBeHidden()
     await page.keyboard.press('Escape')
+    // The desk takes no clicks until the camera is back.
+    await expect(button(page,'Open the game')).toBeVisible()
     await page.mouse.click(onDesk.x,onDesk.y)
     await expect(button(page,'Open the box')).toBeVisible()
   })

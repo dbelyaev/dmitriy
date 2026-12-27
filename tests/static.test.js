@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
+import { readFile, readdir } from 'node:fs/promises'
 import { modelKeys } from './model-keys.js'
 
 const root = new URL('../', import.meta.url)
@@ -19,11 +19,14 @@ test('Static resources contain actual files after Git LFS checkout', async () =>
     ['assets/variations.webp', 8, 'WEBP'],
     ['assets/walnut.webp', 8, 'WEBP'],
     ['previews/desk.jpg', 0, '\xff\xd8\xff'],
+    ['previews/gum.jpg', 0, '\xff\xd8\xff'],
     ['previews/play.jpg', 0, '\xff\xd8\xff'],
     ['favicon.svg', 0, '<svg'],
     ['favicon.png', 0, '\x89PNG'],
     ['assets/share.jpg', 0, '\xff\xd8\xff'],
-    ['vendor/three.min.js', 0, '/*!']
+    ['vendor/three.min.js', 0, '/*!'],
+    ['assets/gum.glb', 0, 'glTF'],
+    ['assets/gum-open.glb', 0, 'glTF']
   ]
   for (const [name, offset, magic] of files) {
     const bytes = await readFile(new URL(name, root))
@@ -53,6 +56,26 @@ test('The page can load its local ES modules without npm dependencies', async ()
   const { connectDevice } = await import('../src/device.js')
   assert.equal(typeof createScene, 'function')
   assert.equal(typeof connectDevice, 'function')
+})
+
+test('Every module has one version, so that no file loads twice', async () => {
+  const names = (await readdir(new URL('src/',root))).filter(name=>name.endsWith('.js')).map(name=>'src/'+name)
+  const versions = {}
+  for (const name of ['index.html',...names]) {
+    const text = await readFile(new URL(name,root),'utf8')
+    for (const [,path,version=''] of text.matchAll(/["']([\w./-]+\.js)(\?v=\d+)?["']/g)) {
+      const file = new URL(path,new URL(name,root)).pathname
+      versions[file] ??= version
+      assert.equal(version,versions[file],`${path} in ${name}`)
+    }
+  }
+})
+
+test('Every file with browser tests has its own job', async () => {
+  const workflow = await readFile(new URL('.github/workflows/validate.yml',root),'utf8')
+  const jobs = workflow.match(/^ +file: \[(.+)\]$/m)[1].split(', ')
+  const files = (await readdir(new URL('e2e/',root))).filter(name=>name.endsWith('.spec.js'))
+  assert.deepEqual(jobs.sort(),files.map(name=>name.replace('.spec.js','')).sort())
 })
 
 test('Every physical key has a labelled HTML button in the close view', async () => {

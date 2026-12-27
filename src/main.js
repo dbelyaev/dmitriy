@@ -1,8 +1,9 @@
-import { t, translate, setLanguage } from './i18n.js?v=11'
-import { createScene } from './scene.js?v=16'
-import { boxes } from './box.js?v=6'
-import { designs } from './pile.js?v=1'
-import { connectDevice } from './device.js?v=7'
+import { t, translate, setLanguage } from './i18n.js?v=12'
+import { createScene } from './scene.js?v=17'
+import { boxes } from './box.js?v=7'
+import { designs } from './pile.js?v=2'
+import { wrappers } from './gum-pile.js?v=1'
+import { connectDevice } from './device.js?v=8'
 import { createPiezo } from './audio.js'
 import { Race } from './race.js'
 import { Watch } from './clock.js?v=3'
@@ -54,6 +55,9 @@ async function main() {
   const openBox = $('#open-box')
   const capTools = $('#cap-tools')
   const capNumber = $('#cap-number')
+  const gumTools = $('#gum-tools')
+  const gumNumber = $('#gum-number')
+  const unwrap = $('#gum-unwrap')
   const notice = $('#notice')
   const back = $('#back')
   const status = $('#status')
@@ -182,29 +186,34 @@ async function main() {
   }
   function showTools() {
     tools.hidden = pose!=='inspect'
-    const offered = {console:true,box:onDesk('box'),cap:onDesk('cap')}
-    subjects.hidden = !offered.box && !offered.cap
+    const offered = {console:true,box:onDesk('box'),cap:onDesk('cap'),gum:onDesk('gum')}
+    subjects.hidden = !offered.box && !offered.cap && !offered.gum
     for (const choice of subjects.querySelectorAll('button')) {
       choice.hidden = !offered[choice.dataset.subject]
       choice.setAttribute('aria-pressed',String(choice.dataset.subject===subject))
     }
     openBox.hidden = subject!=='box'
-    openBox.dataset.i18n = view.boxOpen ? 'boxClose' : 'boxOpen'
+    openBox.dataset.i18n = view.heldOpen ? 'boxClose' : 'boxOpen'
     translate(openBox)
     capTools.hidden = subject!=='cap'
+    gumTools.hidden = subject!=='gum'
+    unwrap.dataset.i18n = view.heldOpen ? 'gumClose' : 'gumOpen'
+    translate(unwrap)
     // The buttons wait until the previous thing has left the picture.
-    openBox.disabled = capTools.disabled = view.held?.kind!==subject
-    if (subject==='cap') capNumber.textContent = view.caps.items[capSlot].id
+    openBox.disabled = capTools.disabled = gumTools.disabled = view.held?.kind!==subject
+    if (subject==='cap') capNumber.textContent = view.caps.items[slots.cap].id
+    if (subject==='gum') gumNumber.textContent = 1+wrappers.indexOf(view.gums.items[slots.gum].id)
   }
   function present(kind) {
     view.present(kind,showTools)
     subject = kind
     showTools()
   }
-  // The complete box and the back of a cap only load when someone wants to see
+  // The complete box, the back of a cap and the inside of a gum only load when someone wants to see
   // them up close. Stay put until they are ready. Anything else the visitor
   // does meanwhile cancels it.
-  let heldLoad = null, capSlot = 0
+  let heldLoad = null
+  const slots = {cap:0,gum:0}
   function cancelLoad() {
     heldLoad = null
     tools.removeAttribute('aria-busy')
@@ -226,7 +235,7 @@ async function main() {
     if (failed) say(kind+'Error',5000)
     return failed ? 'failed' : 'ready'
   }
-  const onDesk = kind => kind==='box' ? view.box.kind!=='none' : view.caps.count>0
+  const onDesk = kind => kind==='box' ? view.box.kind!=='none' : view[kind+'s'].count>0
   // Bring in what has just loaded, unless the visitor is looking elsewhere.
   function bringIn(kind) {
     if (document.hidden || dialogOpen()) {
@@ -238,21 +247,21 @@ async function main() {
   }
   async function show(kind) {
     if (!['table','inspect'].includes(pose) || !onDesk(kind)) return
-    const result = await wait(kind,() => view.prepare(kind,capSlot))
+    const result = await wait(kind,() => view.prepare(kind,slots[kind]))
     if (result==='ready') bringIn(kind)
     else if (result==='failed' && pose==='inspect' && subject===kind) present('console')
   }
-  // Another design prints on the same cap. The old one stays until it is ready,
+  // Another design prints on the same cap or wraps the same gum. The old one stays until it is ready,
   // even if the visitor has asked for something else in the meantime.
   let wanted = null
-  async function changeCap(step) {
-    const cap = view.held
-    if (pose!=='inspect' || cap?.kind!=='cap') return
-    const from = designs.indexOf(wanted?.cap===cap ? wanted.id : cap.design)
-    const choice = wanted = {cap,id:designs[(from+step+designs.length)%designs.length]}
-    await wait('cap',async () => {
+  async function changeDesign(kind,step) {
+    const {held} = view, list = kind==='cap' ? designs : wrappers
+    if (pose!=='inspect' || held?.kind!==kind) return
+    const from = list.indexOf(wanted?.held===held ? wanted.id : view.nextDesign)
+    const choice = wanted = {held,id:list[(from+step+list.length)%list.length]}
+    await wait(kind,async () => {
       try {
-        if (await cap.change(choice.id)) showTools()
+        await view.change(choice.id,showTools)
       } finally {
         if (wanted===choice) wanted = null
       }
@@ -299,7 +308,7 @@ async function main() {
   }
   function select({kind,slot}) {
     if (kind==='console') return zoomIn()
-    if (kind==='cap') capSlot = slot
+    if (kind in slots) slots[kind] = slot
     void show(kind)
   }
   function zoomOut() {
@@ -320,12 +329,14 @@ async function main() {
       }
     }
   }
-  openBox.onclick = () => {
-    view.openBox(!view.boxOpen)
+  openBox.onclick = unwrap.onclick = () => {
+    view.openHeld(!view.heldOpen)
     showTools()
   }
-  $('#cap-previous').onclick = () => void changeCap(-1)
-  $('#cap-next').onclick = () => void changeCap(1)
+  $('#cap-previous').onclick = () => void changeDesign('cap',-1)
+  $('#cap-next').onclick = () => void changeDesign('cap',1)
+  $('#gum-previous').onclick = () => void changeDesign('gum',-1)
+  $('#gum-next').onclick = () => void changeDesign('gum',1)
   $('#cap-flip').onclick = () => view.flip()
   back.onclick = zoomOut
   function connectDialog(trigger,dialog) {
@@ -474,13 +485,15 @@ async function main() {
   // The game is ready to play, so the box can follow.
   const saved = readName('box')
   await chooseBox(boxes.includes(saved) ? saved : boxes[0])
-  // The caps come last. The desk does without them if they fail to load.
-  try {
-    await view.caps.load()
-    canvas.dataset.caps = view.caps.count
-    showTools()
-  } catch (error) {
-    console.warn('The caps are unavailable',error)
+  // The caps and the gums come last. The desk does without them if they fail to load.
+  for (const name of ['caps','gums']) {
+    try {
+      await view[name].load()
+      canvas.dataset[name] = view[name].count
+      showTools()
+    } catch (error) {
+      console.warn('The '+name+' are unavailable',error)
+    }
   }
 }
 

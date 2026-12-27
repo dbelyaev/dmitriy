@@ -29,7 +29,7 @@ const encodings = {
 }
 
 // Returns the JSON and binary parts of the new GLB.
-export function repack(source,view) {
+export function repack(source,view,{generator='tools/bake-box.js',encode={}}={}) {
   const gltf = structuredClone(source)
   const chunks = [], accessors = [], bufferViews = [], done = new Map()
   let offset = 0
@@ -37,7 +37,7 @@ export function repack(source,view) {
     if (done.has(index)) return done.get(index)
     const {count,type,min,max} = source.accessors[index]
     const values = read(source,view,index)
-    const {array,byteStride,...format} = encodings[usage]?.(values) ?? {array:Float32Array.from(values),componentType:5126}
+    const {array,byteStride,...format} = (encode[usage] ?? encodings[usage])?.(values) ?? {array:Float32Array.from(values),componentType:5126}
     const bytes = Buffer.from(array.buffer)
     const padded = Buffer.alloc(Math.ceil(bytes.length/4)*4)
     bytes.copy(padded)
@@ -58,15 +58,15 @@ export function repack(source,view) {
     primitive.targets?.forEach(attributes)
     primitive.indices = convert(primitive.indices,'indices',indexTarget)
   }
-  for (const skin of gltf.skins) skin.inverseBindMatrices = convert(skin.inverseBindMatrices,'matrix')
-  for (const {samplers} of gltf.animations) for (const sampler of samplers) {
+  for (const skin of gltf.skins ?? []) skin.inverseBindMatrices = convert(skin.inverseBindMatrices,'matrix')
+  for (const {samplers} of gltf.animations ?? []) for (const sampler of samplers) {
     sampler.input = convert(sampler.input,'input')
     sampler.output = convert(sampler.output,'output')
   }
   for (const {pbrMetallicRoughness} of gltf.materials) delete pbrMetallicRoughness.baseColorTexture
   for (const unused of ['images','textures','samplers']) delete gltf[unused]
   Object.assign(gltf,{
-    asset:{version:'2.0',generator:'tools/bake-box.js'},
+    asset:{version:'2.0',generator},
     extensionsUsed:['KHR_mesh_quantization'], extensionsRequired:['KHR_mesh_quantization'],
     accessors, bufferViews, buffers:[{byteLength:offset}]
   })

@@ -31,12 +31,34 @@ jobs:
           git lfs fsck
           npm test
 
+  browser:
+    timeout-minutes: 10
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+
+    # Software rendering is slow, so every test file has its own runner.
+    strategy:
+      fail-fast: false
+      matrix:
+        file: [caps, gums, homepage]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          lfs: true
+          persist-credentials: false
+
       - name: Install Chromium for browser tests
         run: |
           npm ci --ignore-scripts
           ./node_modules/.bin/playwright install --with-deps --only-shell chromium
 
       - name: Build and smoke-test the static site
+        env:
+          FILE: ${{ matrix.file }}
         run: |
-          npm run test:browser
+          npm run test:browser -- --fully-parallel "e2e/$FILE.spec.js"
           git diff --exit-code -- vendor/three.min.js
