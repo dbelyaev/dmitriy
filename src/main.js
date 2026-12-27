@@ -1,5 +1,5 @@
 import { t, translate, setLanguage } from './i18n.js?v=12'
-import { createScene } from './scene.js?v=17'
+import { createScene } from './scene.js?v=18'
 import { boxes } from './box.js?v=7'
 import { designs } from './pile.js?v=2'
 import { wrappers } from './gum-pile.js?v=1'

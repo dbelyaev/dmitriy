@@ -3,6 +3,7 @@ import { loadVariations } from './variations.js?v=5'
 import * as THREE from '../vendor/three.min.js?v=6'
 import { createTable } from './table.js?v=7'
 import { TableOrbit } from './orbit.js'
+import { flightCamera, fliesDirect, lean } from './flight.js'
 import { DeskBox, brightness, place } from './box.js?v=7'
 import { loadCarton } from './carton.js?v=7'
 import { DeskCaps, brightness as capBrightness, createCapUniforms } from './caps.js?v=3'
@@ -132,6 +133,9 @@ export async function createScene(canvas,finish) {
   // share of the height that remains, and how far its middle lies lower.
   let roomShare = .78, roomDrop = 0
   let focus = 0, aspect = 1, flight = null, paused = false
+  // Whether the console flies between the desk and inspection along a single turn.
+  let direct = false
+  const deskView = model.quaternion.clone()
   let request = 0, lastDraw = -Infinity, dirty = true
   const atTable = () => focus===0 && !flight && !paused && !document.hidden
 
@@ -271,6 +275,11 @@ export async function createScene(canvas,finish) {
     if (held.kind==='gum') thing.position.y -= drop*lid.amount*focus
     thing.position.z += .05*Math.sin(Math.PI*focus)
   }
+  // Look down at the desk from the side that `yaw` gives, `tilt` away from overhead.
+  function aim(quaternion,yaw,tilt) {
+    quaternion.setFromAxisAngle(axis.set(0,0,1),yaw)
+    return quaternion.multiply(tilted.setFromAxisAngle(axis.set(1,0,0),tilt))
+  }
   function pose() {
     // The framing below depends on how far the lid sticks out or how far the paper lies open.
     if (swap) held?.open?.(lid.amount)
@@ -284,11 +293,12 @@ export async function createScene(canvas,finish) {
     const turnProgress = THREE.MathUtils.smoothstep(lift,.4,1)
     camera = turnProgress ? inspectionCamera : parallelCamera
     const distance = turnProgress ? .38/Math.max(.01,turnProgress) : .31 - .13*zoom
-    const x = Math.sin(yaw), y = -Math.cos(yaw)
-    camera.position.set(x*Math.sin(tilt),y*Math.sin(tilt),Math.cos(tilt))
-      .multiplyScalar(distance).add(pivot)
-    camera.up.set(-x*Math.cos(tilt),-y*Math.cos(tilt),Math.sin(tilt))
-    camera.lookAt(pivot)
+    model.quaternion.identity().slerp(rotation,turnProgress)
+    if (direct) {
+      aim(deskView,.403+orbit.yaw,.696+orbit.tilt)
+      flightCamera(camera.quaternion,deskView,rotation,model.quaternion,focus)
+    } else aim(camera.quaternion,yaw,tilt)
+    camera.position.set(0,0,distance).applyQuaternion(camera.quaternion).add(pivot)
     camera.translateX(orbit.x*(1-focus))
     camera.translateY(orbit.y*(1-focus))
     const overview = Math.max(.142, .151/aspect)
@@ -296,7 +306,6 @@ export async function createScene(canvas,finish) {
     // The desk must be gone before a tilted case can intersect its plane.
     table.visible = lift < .4
     table.material.uniforms.opacity.value = 1-THREE.MathUtils.smoothstep(lift,0,.4)
-    model.quaternion.identity().slerp(rotation,turnProgress)
     let height = THREE.MathUtils.lerp(overview,close,zoom)
     if (lift) {
       let inspection = fitted(bounds,model.quaternion,distance,turnProgress,.144)
@@ -572,7 +581,7 @@ export async function createScene(canvas,finish) {
   function fly(target,done,kind='console') {
     // Freeze the current orbit through the flight, even mid-rebound.
     if (target==='inspect') {
-      rotation.setFromAxisAngle(axis.set(-.8,.5,-.3).normalize(),.32)
+      rotation.copy(lean)
       resetView()
       scale = 1
       choose(kind)
@@ -586,6 +595,7 @@ export async function createScene(canvas,finish) {
     waiting = null
     // The box returns to the desk by itself. The game always needs the console.
     const toSwap = target==='close' ? 0 : Math.round(swap)
+    direct = fliesDirect(direct,{target,focus,lift,swap,rotation})
     const inspection = lid.amount || swap ? 1000 : 720
     const duration = target==='inspect' || lift ? inspection : 880 + 430*Math.abs(orbit.yaw)/Math.PI
     flight = {
