@@ -1,5 +1,6 @@
-import * as THREE from '../vendor/three.min.js?v=5'
-import { cap, capacity, faceWidths, pickPile, placePile, shadeCaps } from './pile.js?v=1'
+import * as THREE from '../vendor/three.min.js?v=6'
+import { layer } from './layer.js'
+import { cap, capacity, faceWidths, pickPile, placePile, shadeCaps } from './pile.js?v=2'
 
 // Quieter than the console, like the box.
 export const brightness = .55
@@ -89,8 +90,6 @@ export class DeskCaps {
       item.mesh.quaternion.setFromUnitVectors(up,normal.set(-item.slope[0],-item.slope[1],1).normalize())
         .multiply(spin.setFromAxisAngle(up,item.turn))
       if (item.side==='back') item.mesh.quaternion.multiply(flip)
-      // Upper caps first, so that fading ones do not show those below them.
-      item.mesh.renderOrder = 10-slot
       item.opacity = 0
       this.uniforms.capSlopes.value[slot].fromArray(item.slope)
     }
@@ -139,6 +138,7 @@ export class DeskCaps {
       this.uniforms.caps.value[slot].w = item.opacity
       item.mesh.visible = slot!==held && alpha>0
       item.material.opacity = alpha
+      item.mesh.renderOrder = layer(slot,alpha)
     }
     return this.fade<1
   }

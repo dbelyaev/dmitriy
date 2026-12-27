@@ -1,4 +1,5 @@
-import * as THREE from '../vendor/three.min.js?v=5'
+import * as THREE from '../vendor/three.min.js?v=6'
+import { layer } from './layer.js'
 
 // The carton lies face up behind the console, cropped by the edge of the window.
 // Metres on the desk and radians. The models only include the sides seen from here.
@@ -21,8 +22,6 @@ async function load(kind,{renderer,scene,camera}) {
   model.traverse(item => {
     if (!item.isMesh) return
     materials.add(item.material)
-    // Blend over the desk whatever their distances from the camera are.
-    item.renderOrder = 1
   })
   for (const material of materials) {
     material.color.multiplyScalar(brightness)
@@ -108,7 +107,9 @@ export class DeskBox {
     const alpha = this.current ? this.fade*opacity : 0
     this.uniforms.boxOpacity.value = this.current ? this.fade*shadow : 0
     if (!this.current) return false
-    this.current.model.visible = alpha>0
+    const {model} = this.current, order = layer(0,alpha)
+    model.visible = alpha>0
+    model.traverse(item => { item.renderOrder = order })
     for (const material of this.current.materials) material.opacity = alpha
     return this.fade<1
   }
