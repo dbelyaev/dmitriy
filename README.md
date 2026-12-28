@@ -18,11 +18,9 @@ python3 -m http.server 8000 --bind 127.0.0.1
 
 ## Публикация на Cloudflare Pages
 
-Сайт готов к раздаче из корня репозитория. Для такого варианта оставьте команду сборки пустой и сохраните текущую публикацию корня. После клонирования на сервере должны быть доступны полные файлы Git LFS.
+Cloudflare Pages публикует только файлы сайта из каталога `dist`. В настройках сборки указаны команда `npm test && npm run build` и каталог вывода `dist`, зависимости устанавливаются из `package-lock.json`. Скрипты, тесты и снимки из `previews` на сайт не попадают. Новые файлы сайта в корне репозитория нужно добавить в список в [build.js](build.js). После клонирования на сервере должны быть доступны полные файлы Git LFS. [Настройки сборки Cloudflare Pages](https://developers.cloudflare.com/pages/configuration/build-configuration/) · [Диагностика Git LFS при клонировании](https://developers.cloudflare.com/pages/configuration/debugging-pages/#cloning-git-repository)
 
-Для публикации только файлов сайта можно указать команду `npm test && npm run build` и каталог вывода `dist` с установкой зависимостей из `package-lock.json`. [Настройки сборки Cloudflare Pages](https://developers.cloudflare.com/pages/configuration/build-configuration/) · [Диагностика Git LFS при клонировании](https://developers.cloudflare.com/pages/configuration/debugging-pages/#cloning-git-repository)
-
-Файл [404.html](404.html) нужен в корне публикации. Без него Cloudflare Pages отвечает главной страницей на любой неизвестный адрес. Заголовок, описание и картинка [share.jpg](assets/share.jpg) для поиска и предпросмотра ссылок заданы в начале [index.html](index.html).
+Файл [404.html](404.html) нужен в корне `dist`. Без него Cloudflare Pages отвечает главной страницей на любой неизвестный адрес. Заголовок, описание и картинка [share.jpg](assets/share.jpg) для поиска и предпросмотра ссылок заданы в начале [index.html](index.html).
 
 ## Разработка и проверки
 
