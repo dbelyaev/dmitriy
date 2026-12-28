@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 import { designs, pickPile, placePile, project } from '../src/pile.js'
 import { uncovered } from '../tools/settle-caps.js'
+import { freezeClock } from './clock.js'
 
 const button = (page, name) => page.getByRole('button', {name, exact:true})
 const caps = page => page.locator('canvas')
@@ -245,7 +246,7 @@ test.describe('With motion', () => {
     await expect(button(page,'Open the box')).toBeVisible()
     await button(page,'Open the box').click()
     await expect(button(page,'Close the box')).toBeVisible()
-    await page.clock.pauseAt(await page.evaluate(() => Date.now())+3000)
+    await freezeClock(page)
   }
   // Loading needs a few timers. Stop as soon as the exchange begins.
   const select = async (page,name) => {
