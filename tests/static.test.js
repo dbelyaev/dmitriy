@@ -237,3 +237,10 @@ test('The page for unknown addresses works at any depth', async () => {
     if (link!=='/') await readFile(new URL('.'+link.split('?')[0],root))
   }
 })
+
+test('Cloudflare Pages gets the rule that lets it compress the models', async () => {
+  const headers = await readFile(new URL('_headers',root),'utf8')
+  assert.match(headers,/^\/assets\/\*\.glb\n +Content-Type: application\/wasm$/m)
+  const build = await readFile(new URL('build.js',root),'utf8')
+  assert.match(build,/for \(const file of \[[^\]]*'_headers'/)
+})
