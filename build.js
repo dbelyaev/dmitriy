@@ -13,6 +13,6 @@ await build({
 })
 
 // Optional output for hosts that publish a dedicated static directory.
-for (const file of ['index.html','404.html','style.css','favicon.svg','favicon.png','robots.txt','assets','src','vendor']) {
+for (const file of ['index.html','404.html','style.css','favicon.svg','favicon.png','favicon.ico','apple-touch-icon.png','robots.txt','assets','src','vendor']) {
   await cp(file, 'dist/' + file, {recursive:true})
 }
