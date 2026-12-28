@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile, readdir } from 'node:fs/promises'
+import { inflateSync } from 'node:zlib'
 import { modelKeys } from './model-keys.js'
 
 const root = new URL('../', import.meta.url)
@@ -23,6 +24,8 @@ test('Static resources contain actual files after Git LFS checkout', async () =>
     ['previews/play.jpg', 0, '\xff\xd8\xff'],
     ['favicon.svg', 0, '<svg'],
     ['favicon.png', 0, '\x89PNG'],
+    ['favicon.ico', 0, '\0\0\x01\0'],
+    ['apple-touch-icon.png', 0, '\x89PNG'],
     ['assets/share.jpg', 0, '\xff\xd8\xff'],
     ['vendor/three.min.js', 0, '/*!'],
     ['assets/gum.glb', 0, 'glTF'],
@@ -182,6 +185,47 @@ test('Search engines and link previews get consistent page details', async () =>
   const image = new URL(meta('og:image'))
   assert.equal(image.origin+'/',site)
   await readFile(new URL('.'+image.pathname,root))
+})
+
+test('Both pages offer the same icons in their declared sizes', async () => {
+  const icons = async name => [...(await readFile(new URL(name,root),'utf8'))
+    .matchAll(/<link rel="(?:icon|apple-touch-icon)" href="\/?([^"]+)"/g)].map(match=>match[1])
+  const listed = await icons('index.html')
+  assert.deepEqual(listed.map(link=>link.split('?')[0]),
+    ['favicon.ico','favicon.png','favicon.svg','apple-touch-icon.png'])
+  assert.deepEqual(await icons('404.html'),listed)
+  const width = png => png.readUInt32BE(16)
+  assert.equal(width(await readFile(new URL('favicon.png',root))),96)
+  assert.equal(width(await readFile(new URL('apple-touch-icon.png',root))),180)
+  const ico = await readFile(new URL('favicon.ico',root))
+  assert.equal(ico.readUInt16LE(4),2)
+  assert.deepEqual([0,1].map(i=>width(ico.subarray(ico.readUInt32LE(6+16*i+12)))),[16,32])
+})
+
+test('The console sits in the middle of every icon', async () => {
+  const read = name => readFile(new URL(name,root))
+  const ico = await read('favicon.ico')
+  const images = {
+    'favicon.png': await read('favicon.png'),
+    'apple-touch-icon.png': await read('apple-touch-icon.png'),
+    'favicon.ico 16 px': ico.subarray(ico.readUInt32LE(18)),
+    'favicon.ico 32 px': ico.subarray(ico.readUInt32LE(34))
+  }
+  for (const [name,png] of Object.entries(images)) {
+    // The bake script writes one IDAT chunk and unfiltered RGBA rows.
+    const size = png.readUInt32BE(16), stride = size*4+1
+    const start = png.indexOf('IDAT')+4
+    const raw = inflateSync(png.subarray(start,start+png.readUInt32BE(start-8)))
+    const pixel = (x,y) => raw.readUInt32BE(y*stride+1+x*4)
+    const line = [...Array(size).keys()]
+    const rows = line.filter(y=>line.some(x=>pixel(x,y)!==pixel(0,0)))
+    const columns = line.filter(x=>line.some(y=>pixel(x,y)!==pixel(0,0)))
+    assert.equal(rows[0],size-1-rows.at(-1),name+' top and bottom')
+    assert.equal(columns[0],size-1-columns.at(-1),name+' left and right')
+  }
+  const svg = (await read('favicon.svg')).toString()
+  const rows = [...svg.matchAll(/M\d+ (\d+)h/g)].map(match=>+match[1])
+  assert.equal(Math.min(...rows),31-Math.max(...rows),'favicon.svg top and bottom')
 })
 
 test('The page for unknown addresses works at any depth', async () => {

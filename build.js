@@ -1,7 +1,7 @@
 import { build } from 'esbuild'
 import { cp, readFile } from 'node:fs/promises'
 
-// Keep the repository root deployable without a build step on Cloudflare.
+// Bundle Three.js into vendor/, which is committed so that the source runs unbuilt.
 const license = await readFile('node_modules/three/LICENSE','utf8')
 await build({
   entryPoints: ['tools/three.js'],
@@ -12,7 +12,7 @@ await build({
   banner: { js: '/*!\n' + license.trim() + '\n*/' }
 })
 
-// Optional output for hosts that publish a dedicated static directory.
-for (const file of ['index.html','404.html','style.css','favicon.svg','favicon.png','robots.txt','assets','src','vendor']) {
+// Cloudflare Pages publishes dist/, so only the files listed here go live.
+for (const file of ['index.html','404.html','style.css','favicon.svg','favicon.png','favicon.ico','apple-touch-icon.png','robots.txt','assets','src','vendor']) {
   await cp(file, 'dist/' + file, {recursive:true})
 }
