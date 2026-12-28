@@ -1,0 +1,6 @@
+# Cloudflare Pages reads this file. Cloudflare only compresses the content types on
+# its own list, which has application/wasm but not model/gltf-binary. The label is
+# wrong on purpose: GLTFLoader reads the raw bytes and ignores the type.
+# https://developers.cloudflare.com/speed/optimization/content/compression/
+/assets/*.glb
+  Content-Type: application/wasm

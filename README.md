@@ -22,6 +22,8 @@ Cloudflare Pages публикует только файлы сайта из ка
 
 Файл [404.html](404.html) нужен в корне `dist`. Без него Cloudflare Pages отвечает главной страницей на любой неизвестный адрес. Заголовок, описание и картинка [share.jpg](assets/share.jpg) для поиска и предпросмотра ссылок заданы в начале [index.html](index.html).
 
+Файл [_headers](_headers) отдаёт модели GLB с типом `application/wasm`. Cloudflare сжимает только типы из [своего списка](https://developers.cloudflare.com/speed/optimization/content/compression/), а `model/gltf-binary` в него не входит. Тип указан неверно намеренно: `GLTFLoader` читает байты и не смотрит на него. Локальный сервер этот файл не учитывает, поэтому сжатие видно только на Cloudflare Pages.
+
 ## Разработка и проверки
 
 ```sh

@@ -13,6 +13,6 @@ await build({
 })
 
 // Cloudflare Pages publishes dist/, so only the files listed here go live.
-for (const file of ['index.html','404.html','style.css','favicon.svg','favicon.png','favicon.ico','apple-touch-icon.png','robots.txt','assets','src','vendor']) {
+for (const file of ['index.html','404.html','style.css','favicon.svg','favicon.png','favicon.ico','apple-touch-icon.png','robots.txt','_headers','assets','src','vendor']) {
   await cp(file, 'dist/' + file, {recursive:true})
 }
