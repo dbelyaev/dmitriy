@@ -59,7 +59,7 @@ function square(rows) {
   const blank = '.'.repeat(size)
   const above = Math.floor((size-rows.length)/2)
   const below = size-rows.length-above
-  return [...Array(above).fill(blank),...rows,...Array(below).fill(blank)]
+  return [...new Array(above).fill(blank),...rows,...new Array(below).fill(blank)]
 }
 
 function svg(rows) {
