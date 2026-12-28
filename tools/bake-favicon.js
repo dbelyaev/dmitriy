@@ -30,6 +30,7 @@ const large = square([
   'abcllccafhgggggghgggggggaccllcda',
   'abcccccaaaaaaaaaaaaaaaaaacccccda',
   'abccccccccccccccccccccccccccccda',
+  'abccccccccccccccccccccccccccccda',
   'annnnnnnnnnnnnnnnnnnnnnnnnnnnnda',
   'annnnnnnnnnnnnnnnnnnnnnnnnnnnnna',
   'aooooooooooooooooooooooooooooooa',
