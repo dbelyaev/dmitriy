@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 import { arrange, pickGums, placeGums, wrappers } from '../src/gum-pile.js'
 import { project } from '../src/pile.js'
+import { freezeClock } from './clock.js'
 
 const button = (page, name) => page.getByRole('button', {name, exact:true})
 const size = {width:640,height:400}
@@ -304,14 +305,13 @@ test.describe('With motion', () => {
     const opened = await picture(page)
     // Two pictures of the gum and one for the desk, unless it lies there already.
     await page.clock.install()
-    const freeze = async () => page.clock.pauseAt(await page.evaluate(() => Date.now())+50)
     const go = async (step,name='Next wrapper') => {
       const loaded = step ? page.waitForResponse(r=>r.url().includes(`insert-${top.pile.cars[wrappers[(wrappers.indexOf(top.id)+step)%6]]}-`)) : null
       await button(page,name).click()
       await loaded
       await expect(page.locator('#notice')).toBeHidden()
     }
-    await freeze()
+    await freezeClock(page)
     await go(1)
     // The old gum and its button stay until it has left. Unwrap does nothing now.
     await page.clock.runFor(150)
@@ -374,7 +374,7 @@ test.describe('With motion', () => {
     await button(page,'Unwrap').click()
     await page.waitForTimeout(3600)
     await page.clock.install()
-    await page.clock.pauseAt(await page.evaluate(() => Date.now())+50)
+    await freezeClock(page)
     const loaded = page.waitForResponse(r=>r.url().includes(`insert-${car}-`))
     await button(page,'Next wrapper').click()
     await loaded
@@ -429,7 +429,7 @@ test.describe('With motion', () => {
     const top = await hold(page), id = step => after(top.id,step)
     const wrapped = await picture(page)
     await page.clock.install()
-    await page.clock.pauseAt(await page.evaluate(() => Date.now())+50)
+    await freezeClock(page)
     const car = step => top.pile.cars[wrappers[(wrappers.indexOf(top.id)+step)%6]]
     const go = async (name,step) => {
       const loaded = page.waitForResponse(r=>r.url().includes(`insert-${car(step)}-`))
@@ -483,7 +483,7 @@ test.describe('With motion', () => {
     const top = await hold(page)
     const shown = await picture(page)
     await page.clock.install()
-    await page.clock.pauseAt(await page.evaluate(() => Date.now())+100)
+    await freezeClock(page)
     await button(page,'Unwrap').click()
     await page.clock.runFor(1200)
     const half = await picture(page)

@@ -1,11 +1,8 @@
 import { test, expect } from '@playwright/test'
 import { modelKeys } from '../tests/model-keys.js'
+import { freezeClock } from './clock.js'
 
 const button = (page, name) => page.getByRole('button', {name, exact:true})
-
-// An installed clock still follows real time. Freeze it so the start grid
-// cannot run out while a slow machine works through the next steps.
-const freezeClock = async page => page.clock.pauseAt(await page.evaluate(() => Date.now())+1000)
 
 test.afterEach(async ({page}) => {
   expect(await page.pageErrors()).toEqual([])
@@ -138,6 +135,7 @@ test.describe('Touch-enabled browser', () => {
     await page.goto('/')
     await button(page,'Нажмите на игру').tap()
     await button(page,'Игра Б').tap()
+    // The start grid must not run out while a slow machine works through the next steps.
     await freezeClock(page)
     await button(page,'Запуск').tap()
     const status = page.locator('#status')
