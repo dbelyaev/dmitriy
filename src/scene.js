@@ -63,7 +63,7 @@ export async function createScene(canvas,finish) {
   const foreshortening = new THREE.Matrix4()
   const fit = new THREE.Matrix4()
   const capUniforms = createCapUniforms(), gumUniforms = createGumUniforms()
-  const device = new URL('../assets/avtoslalom.glb?v=5', import.meta.url).href
+  const device = new URL('../assets/avtoslalom.glb?v=6', import.meta.url).href
   const [table, asset] = await Promise.all([
     createTable({...capUniforms,...gumUniforms}), new THREE.GLTFLoader().loadAsync(device)
   ])

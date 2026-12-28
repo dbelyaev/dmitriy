@@ -120,6 +120,19 @@ test('The page and the GLB expose the same LCD and eight complete finishes', asy
   }
 })
 
+test('The console stays light and stores every picture once', async () => {
+  const bytes = await readFile(new URL('assets/avtoslalom.glb',root))
+  assert.ok(bytes.length<1e6,bytes.length+' bytes')
+  const length = bytes.readUInt32LE(12)
+  const gltf = JSON.parse(bytes.toString('utf8',20,20+length))
+  const pictures = gltf.images.map(({mimeType,bufferView})=>{
+    assert.notEqual(mimeType,'image/png')
+    const {byteOffset,byteLength} = gltf.bufferViews[bufferView]
+    return bytes.toString('base64',28+length+byteOffset,28+length+byteOffset+byteLength)
+  })
+  assert.equal(new Set(pictures).size,pictures.length)
+})
+
 test('All boxes stay light enough for phones', async () => {
   const { boxes } = await import('../src/box.js')
   for (const kind of boxes.filter(name=>name!=='none')) {
